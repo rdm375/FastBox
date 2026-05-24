@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 def login_to_portal(client):
-    return client.post("/portal/login", data={"password": "fastbox"}, follow_redirects=False)
+    return client.post("/admin/login", data={"password": "fastbox"}, follow_redirects=False)
 
 
 def test_configuration_constants_exist(isolated_fastbox):
@@ -28,7 +28,7 @@ def test_accent_color_settings(client, isolated_fastbox):
 
     unauthenticated = client.get("/config", follow_redirects=False)
     assert unauthenticated.status_code == 303
-    assert unauthenticated.headers["location"] == "/portal"
+    assert unauthenticated.headers["location"] == "/admin"
 
     login_to_portal(client)
     page = client.get("/config")
@@ -60,7 +60,7 @@ def test_editable_runtime_configuration(client, isolated_fastbox):
     assert b"max_upload" in page.content
     assert b"max_attachment" in page.content
     assert b"Save configuration" in page.content
-    assert b"Authenticated through the admin portal" in page.content
+    assert b"Authenticated through the admin" in page.content
 
     ok = client.post("/config/settings", data={"max_upload_mb": "64", "max_attachment_mb": "12", "accent_color": "#50dcff"})
     assert ok.status_code == 200

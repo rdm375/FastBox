@@ -15,7 +15,7 @@ def test_v1_config_stats_and_pages(client, isolated_fastbox, tmp_path):
     assert "Recent item IDs" in isolated_fastbox.moderation_page_html("Done")
     assert "Return home" in isolated_fastbox.error_page_html(404, "Missing")
     assert client.get("/config", follow_redirects=False).status_code == 303
-    client.post("/portal/login", data={"password": "fastbox"}, follow_redirects=False)
+    client.post("/admin/login", data={"password": "fastbox"}, follow_redirects=False)
     assert client.get("/config").status_code == 200
     assert client.get("/stats").status_code == 200
     assert client.get("/moderation").status_code == 200
@@ -89,7 +89,7 @@ def test_v1_rendering_and_missing_media_branches(client, isolated_fastbox):
     client.post("/upload", files={"file": ("preview.png", b"fake", "image/png")})
     upload = isolated_fastbox.list_uploads()[0]
     (isolated_fastbox.UPLOADS_DIR / upload["stored_filename"]).unlink()
-    assert client.get(f"/media/{upload['id']}").status_code == 404
+    assert client.get(f"/files/{upload['id']}").status_code == 404
 
 
 def test_v1_attachment_success_and_reply_error(client, isolated_fastbox):

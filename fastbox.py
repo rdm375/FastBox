@@ -844,14 +844,14 @@ def admin_session_token() -> str:
 
 
 def portal_authenticated(request: Request) -> bool:
-    """Return True when the request has a valid admin portal session cookie."""
+    """Return True when the request has a valid admin session cookie."""
     cookie_value = request.cookies.get(ADMIN_SESSION_COOKIE, "")
     return bool(ADMIN_PASSWORD) and hmac.compare_digest(cookie_value, admin_session_token())
 
 
 def portal_redirect() -> RedirectResponse:
-    """Redirect unauthenticated users to the admin portal login."""
-    return RedirectResponse(url="/portal", status_code=status.HTTP_303_SEE_OTHER)
+    """Redirect unauthenticated users to the admin login."""
+    return RedirectResponse(url="/admin", status_code=status.HTTP_303_SEE_OTHER)
 
 def config_page_html(message: str = "") -> str:
     """Render runtime configuration with editable values inside the settings table."""
@@ -883,7 +883,7 @@ def config_page_html(message: str = "") -> str:
     <form action='/config/settings' method='post' class='config-form'>
       <table>{rows}</table>
       <div class='inline-form config-actions'>
-        <p class='muted'>Authenticated through the admin portal.</p>
+        <p class='muted'>Authenticated through the admin.</p>
         <button type='submit'>Save configuration</button>
       </div>
     </form>
@@ -1004,7 +1004,7 @@ def moderation_item_id_lists_html() -> str:
       <p class='muted'>Select uploads, threads, chat messages, or board attachments, enter the moderation password, then delete them in one batch. Showing the 25 most recent items in each category.</p>
       <form action='/moderation/delete' method='post' class='moderation-batch-delete-form'>
         <div class='moderation-batch-controls'>
-          <p class='muted'>Admin portal session active. You may also submit the moderation password with this form. Select items below, then delete them in one batch.</p>
+          <p class='muted'>Admin session active. You may also submit the moderation password with this form. Select items below, then delete them in one batch.</p>
           <label class='visually-hidden'>Moderation password <input id='moderation-delete-password' name='password' type='password' autocomplete='current-password'></label><button type='submit' class='danger-button'>Delete selected items</button>
         </div>
         <h3>Uploads</h3>
@@ -1029,12 +1029,12 @@ def moderation_page_html(message: str = "") -> str:
 
 
 def portal_login_page_html(message: str = "") -> str:
-    """Render the admin portal login form."""
+    """Render the admin login form."""
     note = f"<p class='muted'>{html.escape(message)}</p>" if message else ""
     return f"""
-    <h1>Admin portal</h1>{note}
+    <h1>Admin</h1>{note}
     <p class='muted'>Sign in once to access operational pages for this FastBox instance.</p>
-    <form action='/portal/login' method='post' class='inline-form'>
+    <form action='/admin/login' method='post' class='inline-form'>
       <label>Admin password <input name='password' type='password' autocomplete='current-password' required autofocus></label>
       <button type='submit'>Log in</button>
     </form>
@@ -1042,17 +1042,17 @@ def portal_login_page_html(message: str = "") -> str:
 
 
 def portal_page_html() -> str:
-    """Render the authenticated admin portal link hub."""
+    """Render the authenticated admin link hub."""
     return """
-    <h1>Admin portal</h1>
+    <h1>Admin</h1>
     <p class='muted'>Operational pages are available after login. Use these tools for housekeeping, configuration, moderation, and service checks.</p>
-    <section class='media-grid' aria-label='Admin portal links'>
+    <section class='media-grid' aria-label='Admin links'>
       <article class='media-card'><h2><a href='/stats'>Stats</a></h2><p>Review storage usage, database size, upload counts, and attachment totals.</p></article>
       <article class='media-card'><h2><a href='/config'>Config</a></h2><p>Review runtime configuration and change the UI accent color.</p></article>
       <article class='media-card'><h2><a href='/moderation'>Moderation</a></h2><p>Select and delete uploads, board threads, chat messages, and board attachments.</p></article>
       <article class='media-card'><h2><a href='/health'>Health</a></h2><p>Check the lightweight JSON health endpoint.</p></article>
     </section>
-    <form action='/portal/logout' method='post'><button type='submit'>Log out</button></form>
+    <form action='/admin/logout' method='post'><button type='submit'>Log out</button></form>
     """
 
 def error_page_html(status_code: int, detail: str) -> str:
@@ -1067,7 +1067,7 @@ def render_page(title: str, body: str) -> HTMLResponse:
         <style>
         :root{{--accent:{accent};--accent-strong:{accent};--accent-soft:{accent_soft};--bg:#111;--surface:#171717;--surface-2:#101010;--text:#e8ffe8;--muted:#aaa;--border:#333;--mark:#e6ff57}}
         body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.inline-form{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem}}.inline-form label{{display:grid;gap:.2rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.moderation-preview{{width:84px;height:64px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#080808;display:flex;align-items:center;justify-content:center;font-size:.8rem}}.moderation-preview-icon{{color:var(--accent)}}.moderation-batch-delete-form{{margin:0}}.moderation-batch-controls{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}}.danger-button{{border-color:#ff5c7a;color:#ffb3c0}}.danger-button:hover{{background:rgba(255,92,122,.12)}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
-        </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/portal">Admin Portal</a></nav>{body}</main></body></html>
+        </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/admin">Admin</a></nav>{body}</main></body></html>
     """.strip())
 
 
@@ -1173,7 +1173,7 @@ def build_media_item(upload: dict[str, Any]) -> dict[str, Any]:
         "mime_type": mime_type,
         "media_kind": media_kind,
         "thumbnail_url": f"/view/{upload['id']}" if should_generate_thumbnail(media_kind, mime_type, int(upload["size_bytes"])) else None,
-        "detail_url": f"/media/{upload['id']}",
+        "detail_url": f"/files/{upload['id']}",
         "view_url": f"/view/{upload['id']}",
         "download_url": f"/download/{upload['id']}",
     })
@@ -1425,24 +1425,14 @@ def create_app() -> FastAPI:
         return render_page("Files", body)
 
 
-    @app.get("/media", response_class=HTMLResponse)
-    def media_compat(request: Request) -> HTMLResponse:
-        """Compatibility view for old media links; the primary UI now lives at /files?view=gallery."""
-        filter_kind = request.query_params.get("type", "all")
-        try:
-            items = list_media(filter_kind)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return render_page("Files", f"<h1>Files</h1><h2>Media browser</h2><p class='muted'>Media previews now live on the unified Files page. Use the view toggle to switch between list and gallery.</p>{files_view_toggle_html('gallery', filter_kind)}{media_filter_html(filter_kind)}{media_grid_html(items)}")
-
-    @app.get("/media/{upload_id}", response_class=HTMLResponse)
-    def media_detail(upload_id: str) -> HTMLResponse:
+    @app.get("/files/{upload_id}", response_class=HTMLResponse)
+    def file_detail(upload_id: str) -> HTMLResponse:
         item = get_upload(upload_id)
         if item is None:
-            raise HTTPException(status_code=404, detail="Media not found.")
+            raise HTTPException(status_code=404, detail="File not found.")
         path = (UPLOADS_DIR / item["stored_filename"]).resolve()
         if UPLOADS_DIR.resolve() not in path.parents or not path.exists() or not path.is_file():
-            raise HTTPException(status_code=404, detail="Stored media file is missing.")
+            raise HTTPException(status_code=404, detail="Stored file is missing.")
         return render_page(item["original_filename"], media_detail_html(build_media_item(item)))
 
     @app.post("/upload")
@@ -1573,23 +1563,23 @@ def create_app() -> FastAPI:
 
 
 
-    @app.get("/portal", response_class=HTMLResponse)
-    def portal(request: Request) -> HTMLResponse:
+    @app.get("/admin", response_class=HTMLResponse)
+    def admin(request: Request) -> HTMLResponse:
         if portal_authenticated(request):
-            return render_page("Admin portal", portal_page_html())
-        return render_page("Admin portal", portal_login_page_html())
+            return render_page("Admin", portal_page_html())
+        return render_page("Admin", portal_login_page_html())
 
-    @app.post("/portal/login")
-    def portal_login(password: str = Form("")):
+    @app.post("/admin/login")
+    def admin_login(password: str = Form("")):
         if not moderation_password_valid(password):
-            return render_page("Admin portal", portal_login_page_html("Invalid admin password."))
-        response = RedirectResponse(url="/portal", status_code=status.HTTP_303_SEE_OTHER)
+            return render_page("Admin", portal_login_page_html("Invalid admin password."))
+        response = RedirectResponse(url="/admin", status_code=status.HTTP_303_SEE_OTHER)
         response.set_cookie(ADMIN_SESSION_COOKIE, admin_session_token(), httponly=True, samesite="lax")
         return response
 
-    @app.post("/portal/logout")
-    def portal_logout() -> RedirectResponse:
-        response = RedirectResponse(url="/portal", status_code=status.HTTP_303_SEE_OTHER)
+    @app.post("/admin/logout")
+    def admin_logout() -> RedirectResponse:
+        response = RedirectResponse(url="/admin", status_code=status.HTTP_303_SEE_OTHER)
         response.delete_cookie(ADMIN_SESSION_COOKIE)
         return response
 
@@ -1602,7 +1592,7 @@ def create_app() -> FastAPI:
     @app.post("/config/settings", response_class=HTMLResponse)
     def update_configuration(request: Request, max_upload_mb: str = Form(""), max_attachment_mb: str = Form(""), accent_color: str = Form("")):
         if not portal_authenticated(request):
-            raise HTTPException(status_code=403, detail="Admin portal login required.")
+            raise HTTPException(status_code=403, detail="Admin login required.")
         try:
             settings = set_runtime_configuration(max_upload_mb=max_upload_mb, max_attachment_mb=max_attachment_mb, accent_color=accent_color)
         except ValueError as exc:
@@ -1612,7 +1602,7 @@ def create_app() -> FastAPI:
     @app.post("/config/accent", response_class=HTMLResponse)
     def update_accent(request: Request, accent_color: str = Form("")):
         if not portal_authenticated(request):
-            raise HTTPException(status_code=403, detail="Admin portal login required.")
+            raise HTTPException(status_code=403, detail="Admin login required.")
         try:
             color = set_accent_color(accent_color)
         except ValueError as exc:

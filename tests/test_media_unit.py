@@ -41,7 +41,7 @@ def test_build_media_item_adds_preview_metadata(isolated_fastbox):
     item = isolated_fastbox.build_media_item(sample_upload())
     assert item["media_kind"] == "image"
     assert item["mime_type"] == "image/png"
-    assert item["detail_url"] == "/media/abc123"
+    assert item["detail_url"] == "/files/abc123"
     assert item["thumbnail_url"] == "/view/abc123"
 
 

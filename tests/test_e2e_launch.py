@@ -212,17 +212,17 @@ def test_e2e_media_upload_preview_pdf_and_filter(client):
     assert image.status_code == 200
     assert pdf.status_code == 200
 
-    media_page = client.get("/media")
+    media_page = client.get("/files?view=gallery")
     assert "preview.png" in media_page.text
     assert "manual.pdf" in media_page.text
     assert "<img" in media_page.text
     assert "<iframe" in media_page.text
 
-    image_filter = client.get("/media?type=image")
+    image_filter = client.get("/files?view=gallery&type=image")
     assert "preview.png" in image_filter.text
     assert "manual.pdf" not in image_filter.text
 
-    pdf_filter = client.get("/media?type=pdf")
+    pdf_filter = client.get("/files?view=gallery&type=pdf")
     assert "manual.pdf" in pdf_filter.text
     assert "preview.png" not in pdf_filter.text
 
@@ -230,7 +230,7 @@ def test_e2e_media_upload_preview_pdf_and_filter(client):
 def test_e2e_media_video_playback_markup(client):
     response = client.post("/upload", files={"file": ("movie.webm", b"webm bytes", "video/webm")}, follow_redirects=False)
     assert response.status_code == 200
-    media_page = client.get("/media?type=video")
+    media_page = client.get("/files?view=gallery&type=video")
     assert "movie.webm" in media_page.text
     assert "<video" in media_page.text
     assert "controls" in media_page.text

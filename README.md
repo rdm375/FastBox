@@ -510,7 +510,7 @@ FastBox uses the standard vanilla JavaScript drag-and-drop pattern: prevent defa
 
 ## Accent color theming
 
-FastBox supports lightweight configuration without a full settings subsystem. After signing in through `/portal`, open `/config` to change the maximum general upload size, maximum board attachment size, and accent color. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
+FastBox supports lightweight configuration without a full settings subsystem. After signing in through `/admin`, open `/config` to change the maximum general upload size, maximum board attachment size, and accent color. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
 
 You can also set the first-run default with:
 
@@ -524,9 +524,9 @@ Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepte
 
 The `/moderation` page includes compact preview tables for recent uploads, threads, chat messages, and board attachments. Select one or more rows with the checkboxes, enter the moderation password once, then click **Delete selected items** to batch-delete the selected content. Board attachment rows use the stored attachment filename as the item ID and can be deleted independently of their parent post.
 
-## Admin portal
+## Admin
 
-FastBox includes a lightweight admin portal at `/portal`.
+FastBox includes a lightweight admin at `/admin`.
 
 Sign in with the configured admin password to access the operational pages from one place:
 
