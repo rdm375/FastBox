@@ -66,3 +66,11 @@ def test_media_file_serving_uses_download_endpoint(client):
     served = client.get(f"/view/{match.group(1)}")
     assert served.status_code == 200
     assert served.content == b"webp"
+
+
+def test_files_defaults_to_gallery_view(client):
+    response = client.get("/files")
+    assert response.status_code == 200
+    assert "browser-native media previews" in response.text
+    assert "[Gallery]" in response.text
+

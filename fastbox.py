@@ -1387,7 +1387,7 @@ def create_app() -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def homepage() -> HTMLResponse:
-        return render_page("Home", f"<h1>FastBox</h1><p>A modern take on the classic PirateBox UI.</p>{upload_form_html()}<h2>Recent uploads</h2><div id='recent-uploads'>{uploads_table_html(list_uploads(limit=5))}</div><h2>Recent chat</h2><div class='chat-box' style='height:auto;min-height:0'>{chat_history_html(list_chat_messages(limit=5))}</div><p><a href='/chat'>Open global chat</a></p><h2>Recent threads</h2>{board_list_html(list_threads(limit=5))}")
+        return render_page("Home", f"<h1>FastBox</h1><p>A modern take on the classic PirateBox UI.</p>{upload_form_html()}<h2>Recent uploads</h2><div id='recent-uploads'>{uploads_table_html(list_uploads(limit=5))}</div><h2>Recent chat</h2><div class='chat-box' style='height:auto;min-height:0'>{chat_history_html(list_chat_messages(limit=5))}</div><h2>Recent threads</h2>{board_list_html(list_threads(limit=5))}")
 
     @app.get("/favicon.ico")
     def favicon() -> FileResponse:
@@ -1399,7 +1399,7 @@ def create_app() -> FastAPI:
         """Show uploaded files as either a table or a media gallery."""
         if request.query_params.get("partial") == "1":
             return HTMLResponse(uploads_table_html(list_uploads(limit=5)))
-        view = request.query_params.get("view", "list")
+        view = request.query_params.get("view", "gallery")
         if view not in {"list", "gallery"}:
             raise HTTPException(status_code=400, detail="Unsupported files view.")
         filter_kind = request.query_params.get("type", "all")
@@ -1418,7 +1418,7 @@ def create_app() -> FastAPI:
         else:
             body = (
                 "<h1>Files</h1>"
-                "<p class='muted'>All uploads are listed here. Use Gallery view for image, video, audio, and PDF previews.</p>"
+                "<p class='muted'>All uploads are listed here. Use List view for a compact table of every upload.</p>"
                 f"{files_view_toggle_html('list', filter_kind)}"
                 f"{uploads_table_html(list_uploads())}"
             )

@@ -13,6 +13,7 @@ def test_homepage_renders_upload_ui(client):
     assert "Upload starts automatically" in response.text
     assert "keeps you on this page" in response.text
     assert "recent-uploads" in response.text
+    assert "Open global chat" not in response.text
 
 
 def test_health_endpoint(client):
