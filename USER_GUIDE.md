@@ -158,7 +158,7 @@ The Moderation page shows the 25 most recent uploads, threads, chat messages, an
 
 ## Admin
 
-Visit `/admin` to sign in once with the admin password. After login, the portal links to:
+Visit `/admin` directly to sign in once with the admin password. The portal is intentionally not linked from the public navigation. After login, it links to:
 
 - Stats
 - Config

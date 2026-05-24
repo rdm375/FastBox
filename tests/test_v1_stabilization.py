@@ -180,3 +180,13 @@ def test_v1_moderation_batch_delete_multiple_items(client, isolated_fastbox):
     assert "Deleted 2 item(s)" in ok.text
     assert isolated_fastbox.get_upload(upload["id"]) is None
     assert isolated_fastbox.get_chat_message(message["id"]) is None
+
+
+def test_admin_link_is_not_advertised_in_public_navigation(client):
+    page = client.get('/')
+    assert page.status_code == 200
+    assert b'href="/admin"' not in page.content
+
+    direct = client.get('/admin')
+    assert direct.status_code == 200
+    assert b'Admin password' in direct.content

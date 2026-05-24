@@ -92,7 +92,7 @@ Open `/moderation` to view recent uploads, threads, chat messages, and message b
 
 ## Admin
 
-Open `/admin` and sign in with the admin password to reach Stats, Config, Moderation, and Health from one page.
+The admin portal is intentionally unlisted in the public navigation. Visit `/admin` directly and sign in with the admin password to reach Stats, Config, Moderation, and Health from one page.
 
 ```bash
 export FASTBOX_ADMIN_PASSWORD='change-me'

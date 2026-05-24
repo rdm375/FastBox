@@ -526,7 +526,7 @@ The `/moderation` page includes compact preview tables for recent uploads, threa
 
 ## Admin
 
-FastBox includes a lightweight admin at `/admin`.
+FastBox includes a lightweight admin portal at `/admin`. It is intentionally not linked from the public navigation.
 
 Sign in with the configured admin password to access the operational pages from one place:
 
