@@ -90,3 +90,12 @@ Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepte
 ## Finding IDs for moderation cleanup
 
 Open `/moderation` to view recent uploads, threads, chat messages, and message board attachments with compact previews. Select one or more rows, enter the moderation password once, then click **Delete selected items**; no separate item type is required.
+
+## Admin portal
+
+Open `/portal` and sign in with the admin password to reach Stats, Config, Moderation, and Health from one page.
+
+```bash
+export FASTBOX_ADMIN_PASSWORD='change-me'
+python fastbox.py
+```

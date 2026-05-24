@@ -417,7 +417,7 @@ Test:
 - duplicate filenames
 - XSS payloads in chat and posts
 - malformed WebSocket payloads
-- bad admin/moderator passwords
+- bad moderation passwords
 - missing files with valid metadata
 - unsupported attachment MIME types
 - punctuation-heavy search queries
@@ -522,6 +522,24 @@ Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepte
 ### Moderation item IDs
 
 The `/moderation` page includes compact preview tables for recent uploads, threads, chat messages, and board attachments. Select one or more rows with the checkboxes, enter the moderation password once, then click **Delete selected items** to batch-delete the selected content. Board attachment rows use the stored attachment filename as the item ID and can be deleted independently of their parent post.
+
+## Admin portal
+
+FastBox includes a lightweight admin portal at `/portal`.
+
+Sign in with the configured admin password to access the operational pages from one place:
+
+- **Stats** — storage and database usage
+- **Config** — runtime configuration and accent-color settings
+- **Moderation** — batch delete uploads, board threads, chat messages, and board attachments
+- **Health** — JSON service health check
+
+The default password is `fastbox`. Change it before sharing FastBox on a LAN:
+
+```bash
+export FASTBOX_ADMIN_PASSWORD='use-a-long-random-password'
+python fastbox.py
+```
 
 
 ## License
