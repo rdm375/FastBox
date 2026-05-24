@@ -36,8 +36,7 @@ Open `http://127.0.0.1:8000`.
 ## 5. Use the app
 
 - `/` home upload area: drag-and-drop, or double-click / double-tap to pick a file and auto-upload without leaving the home page
-- `/files` uploaded file list
-- `/media` media browser and filters
+- `/files` uploaded file list with a List/Gallery view toggle and media filters
 - `/chat` real-time anonymous chat
 - `/board` threaded message board
 - `/search?q=term` unified search

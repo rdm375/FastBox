@@ -1067,7 +1067,7 @@ def render_page(title: str, body: str) -> HTMLResponse:
         <style>
         :root{{--accent:{accent};--accent-strong:{accent};--accent-soft:{accent_soft};--bg:#111;--surface:#171717;--surface-2:#101010;--text:#e8ffe8;--muted:#aaa;--border:#333;--mark:#e6ff57}}
         body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.inline-form{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem}}.inline-form label{{display:grid;gap:.2rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.moderation-preview{{width:84px;height:64px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#080808;display:flex;align-items:center;justify-content:center;font-size:.8rem}}.moderation-preview-icon{{color:var(--accent)}}.moderation-batch-delete-form{{margin:0}}.moderation-batch-controls{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}}.danger-button{{border-color:#ff5c7a;color:#ffb3c0}}.danger-button:hover{{background:rgba(255,92,122,.12)}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
-        </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/media">Media</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/portal">Admin Portal</a></nav>{body}</main></body></html>
+        </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/portal">Admin Portal</a></nav>{body}</main></body></html>
     """.strip())
 
 
@@ -1207,8 +1207,21 @@ def render_media_preview(item: dict[str, Any], *, detail: bool = False) -> str:
 
 
 def media_filter_html(active: str = "all") -> str:
+    """Render media-type filters for the gallery view on the unified files page."""
     labels = [("all", "All"), ("image", "Images"), ("video", "Videos"), ("audio", "Audio"), ("pdf", "PDFs"), ("other", "Other")]
-    return '<p class="filter-bar">' + "".join(f'<a href="/media?type={key}">{"[" if key == active else ""}{label}{"]" if key == active else ""}</a>' for key, label in labels) + '</p>'
+    return '<p class="filter-bar">' + "".join(f'<a href="/files?view=gallery&type={key}">{"[" if key == active else ""}{label}{"]" if key == active else ""}</a>' for key, label in labels) + '</p>'
+
+
+def files_view_toggle_html(active_view: str, active_type: str = "all") -> str:
+    """Render links that switch between list and gallery views without changing pages."""
+    list_marker = "[List]" if active_view == "list" else "List"
+    gallery_marker = "[Gallery]" if active_view == "gallery" else "Gallery"
+    return (
+        '<p class="filter-bar" aria-label="Files view selector">'
+        f'<a href="/files?view=list">{list_marker}</a>'
+        f'<a href="/files?view=gallery&type={html.escape(active_type)}">{gallery_marker}</a>'
+        '</p>'
+    )
 
 
 def media_grid_html(items: list[dict[str, Any]]) -> str:
@@ -1223,7 +1236,7 @@ def media_grid_html(items: list[dict[str, Any]]) -> str:
 
 def media_detail_html(item: dict[str, Any]) -> str:
     title = html.escape(item["original_filename"])
-    return f'<h1>{title}</h1>{render_media_preview(item, detail=True)}<p class="muted">Type: {item["media_kind"]} - MIME: {html.escape(item["mime_type"])} - Size: {item["display_size"]} - Uploaded: {item["uploaded_at"]}</p><p><a href="{item["download_url"]}">Download original</a> - <a href="/media">Back to media</a></p>'
+    return f'<h1>{title}</h1>{render_media_preview(item, detail=True)}<p class="muted">Type: {item["media_kind"]} - MIME: {html.escape(item["mime_type"])} - Size: {item["display_size"]} - Uploaded: {item["uploaded_at"]}</p><p><a href="{item["download_url"]}">Download original</a> - <a href="/files?view=gallery">Back to gallery</a></p>'
 
 
 def search_filter_html(active: str = "all", query: str = "") -> str:
@@ -1383,19 +1396,44 @@ def create_app() -> FastAPI:
 
     @app.get("/files", response_class=HTMLResponse)
     def files(request: Request) -> HTMLResponse:
+        """Show uploaded files as either a table or a media gallery."""
         if request.query_params.get("partial") == "1":
             return HTMLResponse(uploads_table_html(list_uploads(limit=5)))
-        return render_page("Files", f"<h1>Uploaded files</h1>{uploads_table_html(list_uploads())}<p><a href='/media'>Browse media previews</a></p>")
+        view = request.query_params.get("view", "list")
+        if view not in {"list", "gallery"}:
+            raise HTTPException(status_code=400, detail="Unsupported files view.")
+        filter_kind = request.query_params.get("type", "all")
+        if view == "gallery":
+            try:
+                items = list_media(filter_kind)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            body = (
+                "<h1>Files</h1>"
+                "<p class='muted'>Switch between a classic file list and browser-native media previews for images, video, audio, and PDFs.</p>"
+                f"{files_view_toggle_html('gallery', filter_kind)}"
+                f"{media_filter_html(filter_kind)}"
+                f"{media_grid_html(items)}"
+            )
+        else:
+            body = (
+                "<h1>Files</h1>"
+                "<p class='muted'>All uploads are listed here. Use Gallery view for image, video, audio, and PDF previews.</p>"
+                f"{files_view_toggle_html('list', filter_kind)}"
+                f"{uploads_table_html(list_uploads())}"
+            )
+        return render_page("Files", body)
 
 
     @app.get("/media", response_class=HTMLResponse)
-    def media(request: Request) -> HTMLResponse:
+    def media_compat(request: Request) -> HTMLResponse:
+        """Compatibility view for old media links; the primary UI now lives at /files?view=gallery."""
         filter_kind = request.query_params.get("type", "all")
         try:
             items = list_media(filter_kind)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return render_page("Media", f"<h1>Media browser</h1><p class='muted'>Browser-native previews for images, video, audio, and PDFs. Unsupported files fall back to download links.</p>{media_filter_html(filter_kind)}{media_grid_html(items)}")
+        return render_page("Files", f"<h1>Files</h1><h2>Media browser</h2><p class='muted'>Media previews now live on the unified Files page. Use the view toggle to switch between list and gallery.</p>{files_view_toggle_html('gallery', filter_kind)}{media_filter_html(filter_kind)}{media_grid_html(items)}")
 
     @app.get("/media/{upload_id}", response_class=HTMLResponse)
     def media_detail(upload_id: str) -> HTMLResponse:

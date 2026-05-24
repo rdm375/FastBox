@@ -83,9 +83,10 @@ FastBox is intentionally compact. The main application lives in `fastbox.py`, ba
 - timestamps
 - reply counts
 
-### Media browser
+### Files and media
 
-- image previews
+- classic uploaded-file list
+- gallery view for image previews
 - video playback
 - audio playback
 - PDF embedding
@@ -266,15 +267,15 @@ Visit:
 
 Create a thread with a nickname, title, Markdown body, and optional image attachment.
 
-### Browse media
+### Browse files and media
 
 Visit:
 
 ```text
-/media
+/files
 ```
 
-Filter by:
+Use the view toggle to switch between **List** and **Gallery**. In Gallery view, filter by:
 
 - images
 - video

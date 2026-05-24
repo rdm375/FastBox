@@ -17,9 +17,9 @@ Security behavior:
 
 Open `/files` and select a filename. Downloads preserve the original filename.
 
-## Media browser
+## Files and media browser
 
-Open `/media` to browse uploaded content. Filters are available for:
+Open `/files` to browse uploaded content. The same page can toggle between a classic file list and a media gallery. In gallery view, filters are available for:
 
 - Images
 - Videos
