@@ -3,3 +3,8 @@
 __pycache__/
 tests/__pycache__/
 fastbox.db
+fastbox.db
+storage/
+htmlcov/
+.coverage
+.pytest_cache/
