@@ -39,7 +39,7 @@ Open `http://127.0.0.1:8000`.
 - `/files` uploaded file list
 - `/media` media browser and filters
 - `/chat` real-time anonymous chat
-- `/board` threaded message board with drag-and-drop optional image attachments
+- `/board` threaded message board
 - `/search?q=term` unified search
 - `/stats` storage statistics
 - `/config` safe configuration display
@@ -68,3 +68,21 @@ Place screenshots in `static/screenshots/` after testing locally.
 ## Branding asset
 
 FastBox includes a retro neon `static/favicon.ico` served at `/favicon.ico` for browser tabs, bookmarks, and mobile shortcuts.
+
+
+## Drag-and-drop upload behavior
+
+FastBox uses the standard vanilla JavaScript drag-and-drop pattern: prevent default drag events on the drop area, highlight the target while dragging, read dropped files from `event.dataTransfer.files`, and upload with `FormData`. The same visual pattern is used on the home upload area, board thread attachments, and reply attachments. Double-click / double-tap file picker behavior remains available for mobile and accessibility.
+
+
+## Accent color theming
+
+FastBox supports lightweight accent-color theming without a full theme engine. Open `/config`, choose a color, enter the admin password, and save. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
+
+You can also set the first-run default with:
+
+```bash
+export FASTBOX_ACCENT_COLOR="#50dcff"
+```
+
+Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.

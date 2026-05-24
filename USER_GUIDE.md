@@ -42,7 +42,7 @@ Open `/board` to create anonymous threads and replies. Posts support a small saf
 - `` `code` ``
 - `#`, `##`, `###` headings
 
-Optional image attachments are supported for common web image formats. Thread and reply forms use a drag-and-drop attachment area that matches the homepage upload UI; drag an image onto the area, or double-click / double-tap it to open the file picker before submitting. HTML is escaped and sanitizer hooks remove common XSS vectors.
+Optional image attachments are supported for common web image formats. HTML is escaped and sanitizer hooks remove common XSS vectors.
 
 ## Search
 
@@ -133,3 +133,21 @@ Uploads are in `storage/uploads/`; board attachments are in `storage/attachments
 ## Branding asset
 
 FastBox includes a retro neon `static/favicon.ico` served at `/favicon.ico` for browser tabs, bookmarks, and mobile shortcuts.
+
+
+## Drag-and-drop upload behavior
+
+FastBox uses the standard vanilla JavaScript drag-and-drop pattern: prevent default drag events on the drop area, highlight the target while dragging, read dropped files from `event.dataTransfer.files`, and upload with `FormData`. The same visual pattern is used on the home upload area, board thread attachments, and reply attachments. Double-click / double-tap file picker behavior remains available for mobile and accessibility.
+
+
+## Accent color theming
+
+FastBox supports lightweight accent-color theming without a full theme engine. Open `/config`, choose a color, enter the admin password, and save. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
+
+You can also set the first-run default with:
+
+```bash
+export FASTBOX_ACCENT_COLOR="#50dcff"
+```
+
+Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.

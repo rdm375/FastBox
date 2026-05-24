@@ -8,8 +8,7 @@ def test_homepage_renders_upload_ui(client):
     assert "Upload a file" in response.text
     assert "Recent uploads" in response.text
     assert "dropzone" in response.text
-    assert "drop-input" in response.text
-    assert "tap / click / double-click" in response.text
+    assert "double-click / double-tap" in response.text
     assert 'button type="submit"' not in response.text
     assert "Upload starts automatically" in response.text
     assert "keeps you on this page" in response.text
