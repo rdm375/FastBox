@@ -57,7 +57,7 @@ Results are highlighted and can be filtered by content type.
 
 ## Admin tools
 
-Open `/admin` to delete uploads or board threads. The admin tools use one password from `FASTBOX_ADMIN_PASSWORD`; if unset, the development default is `fastbox`.
+Open `/admin` to delete uploads, board threads, chat messages, or individual message board attachments. The admin tools use one password from `FASTBOX_ADMIN_PASSWORD`; if unset, the development default is `fastbox`.
 
 Set a real password before deployment:
 
@@ -154,4 +154,4 @@ Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepte
 
 ## Admin item IDs
 
-The Admin page shows the 25 most recent uploads and threads with previews, IDs, and row-level **Delete item** buttons. Enter the admin password once at the top of the Recent item IDs section; FastBox detects whether the selected ID belongs to an upload or thread, so no separate item type is required.
+The Admin page shows the 25 most recent uploads, threads, chat messages, and message board attachments with previews, IDs, and row-level **Delete item** buttons. Enter the admin password once at the top of the Recent item IDs section; FastBox detects whether the selected ID belongs to an upload, thread, chat message, or board attachment, so no separate item type is required. Deleting a board attachment removes the stored image and clears it from its thread or reply without deleting the text post.

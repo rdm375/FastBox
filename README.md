@@ -106,6 +106,8 @@ FastBox is intentionally compact. The main application lives in `fastbox.py`, ba
 - single admin password
 - delete uploads
 - delete board threads
+- delete chat messages
+- delete message board attachments
 - storage statistics page
 - configuration page
 - graceful error pages

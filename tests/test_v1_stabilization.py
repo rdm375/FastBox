@@ -110,3 +110,55 @@ def test_v1_unhandled_exception_handler(isolated_fastbox):
     response = asyncio.run(handler(request, RuntimeError("boom")))
     assert response.status_code == 500
     assert b"Unexpected server error" in response.body
+
+
+def test_v1_admin_delete_chat_message(client, isolated_fastbox):
+    message = isolated_fastbox.insert_chat_message(nickname="Ada", message="delete this chat")
+    admin_html = isolated_fastbox.admin_page_html()
+    assert message["id"] in admin_html
+    assert "Chat messages" in admin_html
+    assert isolated_fastbox.get_chat_message(message["id"])["message"] == "delete this chat"
+    ok = client.post("/admin/delete", data={"password": "fastbox", "item_id": message["id"]})
+    assert ok.status_code == 200
+    assert "Deleted chat message" in ok.text
+    assert isolated_fastbox.get_chat_message(message["id"]) is None
+    assert not isolated_fastbox.delete_chat_message("missing")
+
+
+def test_v1_admin_delete_board_attachment(client, isolated_fastbox):
+    attachment = {
+        "stored_filename": "attached.png",
+        "original_filename": "attached.png",
+        "content_type": "image/png",
+    }
+    (isolated_fastbox.ATTACHMENTS_DIR / attachment["stored_filename"]).write_bytes(b"png")
+    thread = isolated_fastbox.create_thread(title="With attachment", nickname="Ada", body="hello", attachment=attachment)
+
+    admin_html = isolated_fastbox.admin_page_html()
+    assert "Board attachments" in admin_html
+    assert attachment["stored_filename"] in admin_html
+    assert isolated_fastbox.get_board_attachment(attachment["stored_filename"])["parent_id"] == thread["id"]
+
+    response = client.post("/admin/delete", data={"password": "fastbox", "item_id": attachment["stored_filename"]})
+    assert response.status_code == 200
+    assert "Deleted board attachment" in response.text
+    assert isolated_fastbox.get_board_attachment(attachment["stored_filename"]) is None
+    assert not (isolated_fastbox.ATTACHMENTS_DIR / attachment["stored_filename"]).exists()
+    assert isolated_fastbox.get_thread(thread["id"])["attachment_filename"] is None
+    assert not isolated_fastbox.delete_board_attachment("missing.png")
+
+
+def test_v1_delete_thread_removes_board_attachment_file(isolated_fastbox):
+    attachment = {
+        "stored_filename": "thread-delete.png",
+        "original_filename": "thread-delete.png",
+        "content_type": "image/png",
+    }
+    isolated_fastbox.ensure_directories()
+    isolated_fastbox.init_db()
+    path = isolated_fastbox.ATTACHMENTS_DIR / attachment["stored_filename"]
+    path.write_bytes(b"png")
+    thread = isolated_fastbox.create_thread(title="Delete attached", nickname="Ada", body="hello", attachment=attachment)
+    assert path.exists()
+    assert isolated_fastbox.delete_thread(thread["id"])
+    assert not path.exists()

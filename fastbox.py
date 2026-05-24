@@ -447,6 +447,25 @@ def list_chat_messages(limit: int = RECENT_CHAT_LIMIT) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def get_chat_message(message_id: str) -> dict[str, Any] | None:
+    """Return a single chat message by ID for admin review/deletion."""
+    with closing(get_connection()) as connection:
+        row = connection.execute("SELECT * FROM chat_messages WHERE id = ?", (message_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def delete_chat_message(message_id: str) -> bool:
+    """Delete a persisted chat message and its search index row."""
+    if get_chat_message(message_id) is None:
+        return False
+    with closing(get_connection()) as connection:
+        connection.execute("DELETE FROM chat_messages WHERE id = ?", (message_id,))
+        connection.execute("DELETE FROM search_index WHERE source_type = ? AND source_id = ?", ("chat", message_id))
+        connection.commit()
+    logger.info("Deleted chat message %s", message_id)
+    return True
+
+
 class ConnectionManager:
     def __init__(self) -> None:
         self.active_connections: list[WebSocket] = []
@@ -603,6 +622,65 @@ def list_replies(thread_id: str) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def list_board_attachments(limit: int | None = 25) -> list[dict[str, Any]]:
+    """Return recent message-board attachments for admin review/deletion."""
+    query = """
+        SELECT attachment_filename, attachment_original_filename, attachment_content_type,
+               id AS parent_id, 'thread' AS parent_type, title AS parent_title, created_at
+        FROM board_threads
+        WHERE attachment_filename IS NOT NULL AND attachment_filename != ''
+        UNION ALL
+        SELECT r.attachment_filename, r.attachment_original_filename, r.attachment_content_type,
+               r.id AS parent_id, 'reply' AS parent_type, t.title AS parent_title, r.created_at
+        FROM board_replies r
+        LEFT JOIN board_threads t ON t.id = r.thread_id
+        WHERE r.attachment_filename IS NOT NULL AND r.attachment_filename != ''
+        ORDER BY created_at DESC
+    """
+    params: tuple[Any, ...] = ()
+    if limit is not None:
+        query += " LIMIT ?"
+        params = (limit,)
+    with closing(get_connection()) as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_board_attachment(stored_filename: str) -> dict[str, Any] | None:
+    """Return a board attachment by stored filename."""
+    safe_name = sanitize_filename(stored_filename)
+    matches = [item for item in list_board_attachments(limit=None) if item["attachment_filename"] == safe_name]
+    return matches[0] if matches else None
+
+
+def delete_board_attachment(stored_filename: str) -> bool:
+    """Delete a board attachment file and detach it from threads/replies."""
+    try:
+        safe_name = sanitize_filename(stored_filename)
+    except ValueError:
+        return False
+    if get_board_attachment(safe_name) is None:
+        return False
+    path = (ATTACHMENTS_DIR / safe_name).resolve()
+    if ATTACHMENTS_DIR.resolve() in path.parents:
+        path.unlink(missing_ok=True)
+    with closing(get_connection()) as connection:
+        connection.execute(
+            """UPDATE board_threads
+               SET attachment_filename = NULL, attachment_original_filename = NULL, attachment_content_type = NULL
+               WHERE attachment_filename = ?""",
+            (safe_name,),
+        )
+        connection.execute(
+            """UPDATE board_replies
+               SET attachment_filename = NULL, attachment_original_filename = NULL, attachment_content_type = NULL
+               WHERE attachment_filename = ?""",
+            (safe_name,),
+        )
+        connection.commit()
+    logger.info("Deleted board attachment %s", safe_name)
+    return True
+
 
 def app_config() -> dict[str, Any]:
     """Return safe runtime configuration values for the configuration page."""
@@ -667,10 +745,17 @@ def delete_upload(upload_id: str) -> bool:
 
 
 def delete_thread(thread_id: str) -> bool:
-    """Delete a board thread, its replies, and related search index rows."""
-    if get_thread(thread_id) is None:
+    """Delete a board thread, its replies, attachments, and search index rows."""
+    thread = get_thread(thread_id)
+    if thread is None:
         return False
     replies = list_replies(thread_id)
+    attachment_names = [thread.get("attachment_filename")] + [reply.get("attachment_filename") for reply in replies]
+    for attachment_name in attachment_names:
+        if attachment_name:
+            path = (ATTACHMENTS_DIR / attachment_name).resolve()
+            if ATTACHMENTS_DIR.resolve() in path.parents:
+                path.unlink(missing_ok=True)
     with closing(get_connection()) as connection:
         for reply in replies:
             connection.execute("DELETE FROM search_index WHERE source_type = ? AND source_id = ?", ("reply", reply["id"]))
@@ -720,6 +805,10 @@ def admin_delete_item(item_id: str) -> str | None:
         return "upload"
     if delete_thread(item_id):
         return "thread"
+    if delete_chat_message(item_id):
+        return "chat message"
+    if delete_board_attachment(item_id):
+        return "board attachment"
     return None
 
 
@@ -740,6 +829,13 @@ def admin_upload_preview_html(item: dict[str, Any]) -> str:
     return "<div class='admin-preview admin-preview-icon' aria-label='File preview'>File</div>"
 
 
+def admin_attachment_preview_html(item: dict[str, Any]) -> str:
+    """Render a compact inline preview for a board attachment."""
+    filename = html.escape(item["attachment_filename"], quote=True)
+    alt = html.escape(item.get("attachment_original_filename") or "Board attachment")
+    return f'<img class="admin-preview" src="/attachment/{filename}" alt="Preview of {alt}">'
+
+
 def admin_delete_form_html(item_id: str) -> str:
     """Render a one-click delete form for an admin item row."""
     safe_id = html.escape(item_id, quote=True)
@@ -756,6 +852,8 @@ def admin_item_id_lists_html() -> str:
     """Render recent admin-manageable items with previews and delete buttons."""
     uploads = list_uploads(limit=25)
     threads = list_threads(limit=25)
+    chat_messages = list_chat_messages(limit=25)
+    attachments = list_board_attachments(limit=25)
 
     if uploads:
         upload_rows = "".join(
@@ -783,15 +881,45 @@ def admin_item_id_lists_html() -> str:
     else:
         thread_rows = "<tr><td colspan='4' class='muted'>No threads yet.</td></tr>"
 
+    if chat_messages:
+        chat_rows = "".join(
+            "<tr>"
+            "<td><div class='admin-preview admin-preview-icon' aria-label='Chat message preview'>Chat</div></td>"
+            f"<td><code>{html.escape(item['id'])}</code><br><span class='muted'>{html.escape(item['nickname'])}</span>: {html.escape(item['message'])}</td>"
+            f"<td>{html.escape(item['created_at'])}</td>"
+            f"<td>{admin_delete_form_html(item['id'])}</td>"
+            "</tr>"
+            for item in chat_messages
+        )
+    else:
+        chat_rows = "<tr><td colspan='4' class='muted'>No chat messages yet.</td></tr>"
+
+    if attachments:
+        attachment_rows = "".join(
+            "<tr>"
+            f"<td>{admin_attachment_preview_html(item)}</td>"
+            f"<td><code>{html.escape(item['attachment_filename'])}</code><br><span class='muted'>{html.escape(item.get('attachment_original_filename') or 'attachment')}</span></td>"
+            f"<td>{html.escape(item['parent_type'])}: {html.escape(item.get('parent_title') or item['parent_id'])}</td>"
+            f"<td>{admin_delete_form_html(item['attachment_filename'])}</td>"
+            "</tr>"
+            for item in attachments
+        )
+    else:
+        attachment_rows = "<tr><td colspan='4' class='muted'>No board attachments yet.</td></tr>"
+
     return f"""
     <section aria-labelledby='admin-ids-heading'>
       <h2 id='admin-ids-heading'>Recent item IDs</h2>
-      <p class='muted'>Enter the admin password once, then delete an upload or thread directly from its row. Showing the 25 most recent uploads and threads.</p>
+      <p class='muted'>Enter the admin password once, then delete an upload, thread, chat message, or board attachment directly from its row. Showing the 25 most recent items in each category.</p>
       <label>Admin password for delete buttons <input id='admin-delete-password' type='password' autocomplete='current-password' required></label>
       <h3>Uploads</h3>
       <table aria-label='Recent upload IDs'><thead><tr><th>Preview</th><th>ID / filename</th><th>Size</th><th>Action</th></tr></thead><tbody>{upload_rows}</tbody></table>
       <h3>Threads</h3>
       <table aria-label='Recent thread IDs'><thead><tr><th>Preview</th><th>ID / title</th><th>Replies</th><th>Action</th></tr></thead><tbody>{thread_rows}</tbody></table>
+      <h3>Chat messages</h3>
+      <table aria-label='Recent chat message IDs'><thead><tr><th>Preview</th><th>ID / message</th><th>Created</th><th>Action</th></tr></thead><tbody>{chat_rows}</tbody></table>
+      <h3>Board attachments</h3>
+      <table aria-label='Recent board attachment IDs'><thead><tr><th>Preview</th><th>ID / filename</th><th>Attached to</th><th>Action</th></tr></thead><tbody>{attachment_rows}</tbody></table>
     </section>
     <script>
     document.querySelectorAll('.inline-delete-form').forEach(form=>{{
