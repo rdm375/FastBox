@@ -11,44 +11,44 @@ def test_v1_config_stats_and_pages(client, isolated_fastbox, tmp_path):
     assert isolated_fastbox.directory_size(work) == 3
     assert "Configuration" in isolated_fastbox.config_page_html()
     assert "Storage statistics" in isolated_fastbox.stats_page_html()
-    assert "Admin tools" in isolated_fastbox.admin_page_html("Done")
-    assert "Recent item IDs" in isolated_fastbox.admin_page_html("Done")
+    assert "Moderation tools" in isolated_fastbox.moderation_page_html("Done")
+    assert "Recent item IDs" in isolated_fastbox.moderation_page_html("Done")
     assert "Return home" in isolated_fastbox.error_page_html(404, "Missing")
     assert client.get("/config").status_code == 200
     assert client.get("/stats").status_code == 200
-    assert client.get("/admin").status_code == 200
+    assert client.get("/moderation").status_code == 200
     assert client.get("/favicon.ico").status_code == 200
 
 
-def test_v1_admin_password_and_delete_upload(client, isolated_fastbox):
-    response = client.post("/upload", files={"file": ("admin.txt", b"delete me", "text/plain")})
+def test_v1_moderation_password_and_delete_upload(client, isolated_fastbox):
+    response = client.post("/upload", files={"file": ("moderation.txt", b"delete me", "text/plain")})
     assert response.status_code == 200
     upload = isolated_fastbox.list_uploads()[0]
-    admin_html = isolated_fastbox.admin_page_html()
-    assert upload["id"] in admin_html
-    assert "Delete selected items" in admin_html
-    assert "Admin password" in admin_html
-    assert "name='item_ids'" in admin_html
-    assert isolated_fastbox.admin_password_valid("fastbox")
+    moderation_html = isolated_fastbox.moderation_page_html()
+    assert upload["id"] in moderation_html
+    assert "Delete selected items" in moderation_html
+    assert "Moderation password" in moderation_html
+    assert "name='item_ids'" in moderation_html
+    assert isolated_fastbox.moderation_password_valid("fastbox")
     with pytest.raises(isolated_fastbox.HTTPException):
-        isolated_fastbox.require_admin("wrong")
-    bad = client.post("/admin/delete", data={"password": "wrong", "item_ids": upload["id"]})
+        isolated_fastbox.require_moderation("wrong")
+    bad = client.post("/moderation/delete", data={"password": "wrong", "item_ids": upload["id"]})
     assert bad.status_code == 403
-    empty = client.post("/admin/delete", data={"password": "fastbox"})
+    empty = client.post("/moderation/delete", data={"password": "fastbox"})
     assert empty.status_code == 400
-    missing = client.post("/admin/delete", data={"password": "fastbox", "item_ids": "missing"})
+    missing = client.post("/moderation/delete", data={"password": "fastbox", "item_ids": "missing"})
     assert missing.status_code == 404
-    ok = client.post("/admin/delete", data={"password": "fastbox", "item_ids": upload["id"]})
+    ok = client.post("/moderation/delete", data={"password": "fastbox", "item_ids": upload["id"]})
     assert ok.status_code == 200
     assert isolated_fastbox.get_upload(upload["id"]) is None
     assert not isolated_fastbox.delete_upload("missing")
 
 
-def test_v1_admin_delete_thread(client, isolated_fastbox):
-    thread = isolated_fastbox.create_thread(title="Admin thread", nickname="Ada", body="hello")
+def test_v1_moderation_delete_thread(client, isolated_fastbox):
+    thread = isolated_fastbox.create_thread(title="Moderation thread", nickname="Ada", body="hello")
     isolated_fastbox.create_reply(thread_id=thread["id"], nickname="Bob", body="reply")
     assert not isolated_fastbox.delete_thread("missing")
-    ok = client.post("/admin/delete", data={"password": "fastbox", "item_ids": thread["id"]})
+    ok = client.post("/moderation/delete", data={"password": "fastbox", "item_ids": thread["id"]})
     assert ok.status_code == 200
     assert isolated_fastbox.get_thread(thread["id"]) is None
 
@@ -115,20 +115,20 @@ def test_v1_unhandled_exception_handler(isolated_fastbox):
     assert b"Unexpected server error" in response.body
 
 
-def test_v1_admin_delete_chat_message(client, isolated_fastbox):
+def test_v1_moderation_delete_chat_message(client, isolated_fastbox):
     message = isolated_fastbox.insert_chat_message(nickname="Ada", message="delete this chat")
-    admin_html = isolated_fastbox.admin_page_html()
-    assert message["id"] in admin_html
-    assert "Chat messages" in admin_html
+    moderation_html = isolated_fastbox.moderation_page_html()
+    assert message["id"] in moderation_html
+    assert "Chat messages" in moderation_html
     assert isolated_fastbox.get_chat_message(message["id"])["message"] == "delete this chat"
-    ok = client.post("/admin/delete", data={"password": "fastbox", "item_ids": message["id"]})
+    ok = client.post("/moderation/delete", data={"password": "fastbox", "item_ids": message["id"]})
     assert ok.status_code == 200
     assert "Deleted 1 item(s): chat message" in ok.text
     assert isolated_fastbox.get_chat_message(message["id"]) is None
     assert not isolated_fastbox.delete_chat_message("missing")
 
 
-def test_v1_admin_delete_board_attachment(client, isolated_fastbox):
+def test_v1_moderation_delete_board_attachment(client, isolated_fastbox):
     attachment = {
         "stored_filename": "attached.png",
         "original_filename": "attached.png",
@@ -137,12 +137,12 @@ def test_v1_admin_delete_board_attachment(client, isolated_fastbox):
     (isolated_fastbox.ATTACHMENTS_DIR / attachment["stored_filename"]).write_bytes(b"png")
     thread = isolated_fastbox.create_thread(title="With attachment", nickname="Ada", body="hello", attachment=attachment)
 
-    admin_html = isolated_fastbox.admin_page_html()
-    assert "Board attachments" in admin_html
-    assert attachment["stored_filename"] in admin_html
+    moderation_html = isolated_fastbox.moderation_page_html()
+    assert "Board attachments" in moderation_html
+    assert attachment["stored_filename"] in moderation_html
     assert isolated_fastbox.get_board_attachment(attachment["stored_filename"])["parent_id"] == thread["id"]
 
-    response = client.post("/admin/delete", data={"password": "fastbox", "item_ids": attachment["stored_filename"]})
+    response = client.post("/moderation/delete", data={"password": "fastbox", "item_ids": attachment["stored_filename"]})
     assert response.status_code == 200
     assert "Deleted 1 item(s): board attachment" in response.text
     assert isolated_fastbox.get_board_attachment(attachment["stored_filename"]) is None
@@ -167,13 +167,13 @@ def test_v1_delete_thread_removes_board_attachment_file(isolated_fastbox):
     assert not path.exists()
 
 
-def test_v1_admin_batch_delete_multiple_items(client, isolated_fastbox):
+def test_v1_moderation_batch_delete_multiple_items(client, isolated_fastbox):
     response = client.post("/upload", files={"file": ("batch.txt", b"delete me", "text/plain")})
     assert response.status_code == 200
     upload = isolated_fastbox.list_uploads()[0]
     message = isolated_fastbox.insert_chat_message(nickname="Ada", message="batch delete chat")
 
-    ok = client.post("/admin/delete", data={"password": "fastbox", "item_ids": [upload["id"], message["id"]]})
+    ok = client.post("/moderation/delete", data={"password": "fastbox", "item_ids": [upload["id"], message["id"]]})
     assert ok.status_code == 200
     assert "Deleted 2 item(s)" in ok.text
     assert isolated_fastbox.get_upload(upload["id"]) is None

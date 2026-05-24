@@ -8,4 +8,4 @@ Add project screenshots here after running FastBox locally:
 - `board.png`
 - `media.png`
 - `search.png`
-- `admin.png`
+- `moderation.png`

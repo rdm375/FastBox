@@ -1,6 +1,6 @@
 """FastBox v1.0: a lightweight single-file FastAPI LAN sharing app.
 
-FastBox keeps uploads, chat, boards, media browsing, search, admin tools,
+FastBox keeps uploads, chat, boards, media browsing, search, moderation tools,
 and operational pages in one readable module so it stays easy to inspect,
 modify, back up, and deploy on a small local network.
 """
@@ -448,7 +448,7 @@ def list_chat_messages(limit: int = RECENT_CHAT_LIMIT) -> list[dict[str, Any]]:
 
 
 def get_chat_message(message_id: str) -> dict[str, Any] | None:
-    """Return a single chat message by ID for admin review/deletion."""
+    """Return a single chat message by ID for moderation review/deletion."""
     with closing(get_connection()) as connection:
         row = connection.execute("SELECT * FROM chat_messages WHERE id = ?", (message_id,)).fetchone()
     return dict(row) if row else None
@@ -623,7 +623,7 @@ def list_replies(thread_id: str) -> list[dict[str, Any]]:
 
 
 def list_board_attachments(limit: int | None = 25) -> list[dict[str, Any]]:
-    """Return recent message-board attachments for admin review/deletion."""
+    """Return recent message-board attachments for moderation review/deletion."""
     query = """
         SELECT attachment_filename, attachment_original_filename, attachment_content_type,
                id AS parent_id, 'thread' AS parent_type, title AS parent_title, created_at
@@ -693,7 +693,7 @@ def app_config() -> dict[str, Any]:
         "storage": str(STORAGE_DIR),
         "max_upload": format_file_size(MAX_UPLOAD_BYTES),
         "max_attachment": format_file_size(MAX_ATTACHMENT_BYTES),
-        "admin_password_configured": bool(ADMIN_PASSWORD),
+        "moderation_password_configured": bool(ADMIN_PASSWORD),
         "log_level": LOG_LEVEL,
         "accent_color": get_accent_color(),
     }
@@ -767,15 +767,15 @@ def delete_thread(thread_id: str) -> bool:
     return True
 
 
-def admin_password_valid(password: str | None) -> bool:
-    """Check the simple single-password admin guard."""
+def moderation_password_valid(password: str | None) -> bool:
+    """Check the simple single-password moderation guard."""
     return bool(ADMIN_PASSWORD) and password == ADMIN_PASSWORD
 
 
-def require_admin(password: str | None) -> None:
-    """Raise a 403 if the submitted admin password is invalid."""
-    if not admin_password_valid(password):
-        raise HTTPException(status_code=403, detail="Invalid admin password.")
+def require_moderation(password: str | None) -> None:
+    """Raise a 403 if the submitted moderation password is invalid."""
+    if not moderation_password_valid(password):
+        raise HTTPException(status_code=403, detail="Invalid moderation password.")
 
 
 def config_page_html(message: str = "") -> str:
@@ -787,7 +787,7 @@ def config_page_html(message: str = "") -> str:
     <h1>Configuration</h1>{note}<p class='muted'>Runtime settings stay intentionally small. The accent color is persisted in SQLite and applied through CSS variables.</p>
     <form action='/config/accent' method='post' class='thread-form'>
       <label>Accent color <input name='accent_color' type='color' value='{accent}' aria-label='Choose accent color'></label>
-      <label>Admin password <input name='password' type='password' required></label>
+      <label>Moderation password <input name='password' type='password' required></label>
       <button type='submit'>Save accent color</button>
     </form>
     <table>{rows}</table>
@@ -799,8 +799,8 @@ def stats_page_html() -> str:
     return f"<h1>Storage statistics</h1><p class='muted'>Use these values for housekeeping and backup checks.</p><table>{rows}</table>"
 
 
-def admin_delete_item(item_id: str) -> str | None:
-    """Delete an admin item by ID without requiring the UI to choose a type."""
+def moderation_delete_item(item_id: str) -> str | None:
+    """Delete an moderation item by ID without requiring the UI to choose a type."""
     if delete_upload(item_id):
         return "upload"
     if delete_thread(item_id):
@@ -812,39 +812,39 @@ def admin_delete_item(item_id: str) -> str | None:
     return None
 
 
-def admin_upload_preview_html(item: dict[str, Any]) -> str:
-    """Render a compact preview for an upload shown on the admin page."""
+def moderation_upload_preview_html(item: dict[str, Any]) -> str:
+    """Render a compact preview for an upload shown on the moderation page."""
     media = build_media_item(item)
     name = html.escape(item["original_filename"])
     kind = media["media_kind"]
     src = html.escape(media["view_url"], quote=True)
     if kind == "image":
-        return f'<img class="admin-preview" src="{src}" alt="Preview of {name}">'
+        return f'<img class="moderation-preview" src="{src}" alt="Preview of {name}">'
     if kind == "video":
-        return f'<video class="admin-preview" src="{src}" muted preload="metadata" aria-label="Video preview for {name}"></video>'
+        return f'<video class="moderation-preview" src="{src}" muted preload="metadata" aria-label="Video preview for {name}"></video>'
     if kind == "audio":
-        return "<div class='admin-preview admin-preview-icon' aria-label='Audio file preview'>Audio</div>"
+        return "<div class='moderation-preview moderation-preview-icon' aria-label='Audio file preview'>Audio</div>"
     if kind == "pdf":
-        return "<div class='admin-preview admin-preview-icon' aria-label='PDF file preview'>PDF</div>"
-    return "<div class='admin-preview admin-preview-icon' aria-label='File preview'>File</div>"
+        return "<div class='moderation-preview moderation-preview-icon' aria-label='PDF file preview'>PDF</div>"
+    return "<div class='moderation-preview moderation-preview-icon' aria-label='File preview'>File</div>"
 
 
-def admin_attachment_preview_html(item: dict[str, Any]) -> str:
+def moderation_attachment_preview_html(item: dict[str, Any]) -> str:
     """Render a compact inline preview for a board attachment."""
     filename = html.escape(item["attachment_filename"], quote=True)
     alt = html.escape(item.get("attachment_original_filename") or "Board attachment")
-    return f'<img class="admin-preview" src="/attachment/{filename}" alt="Preview of {alt}">'
+    return f'<img class="moderation-preview" src="/attachment/{filename}" alt="Preview of {alt}">'
 
 
-def admin_delete_checkbox_html(item_id: str, label: str) -> str:
-    """Render a selectable admin deletion checkbox for a batch delete row."""
+def moderation_delete_checkbox_html(item_id: str, label: str) -> str:
+    """Render a selectable moderation deletion checkbox for a batch delete row."""
     safe_id = html.escape(item_id, quote=True)
     safe_label = html.escape(label, quote=True)
     return f"<input type='checkbox' name='item_ids' value='{safe_id}' aria-label='Select {safe_label} for deletion'>"
 
 
-def admin_item_id_lists_html() -> str:
-    """Render recent admin-manageable items with previews and batch checkboxes."""
+def moderation_item_id_lists_html() -> str:
+    """Render recent moderation-manageable items with previews and batch checkboxes."""
     uploads = list_uploads(limit=25)
     threads = list_threads(limit=25)
     chat_messages = list_chat_messages(limit=25)
@@ -853,10 +853,10 @@ def admin_item_id_lists_html() -> str:
     if uploads:
         upload_rows = "".join(
             "<tr>"
-            f"<td>{admin_upload_preview_html(item)}</td>"
+            f"<td>{moderation_upload_preview_html(item)}</td>"
             f"<td><code>{html.escape(item['id'])}</code><br><span class='muted'>{html.escape(item['original_filename'])}</span></td>"
             f"<td>{html.escape(item['display_size'])}</td>"
-            f"<td>{admin_delete_checkbox_html(item['id'], item['original_filename'])}</td>"
+            f"<td>{moderation_delete_checkbox_html(item['id'], item['original_filename'])}</td>"
             "</tr>"
             for item in uploads
         )
@@ -866,10 +866,10 @@ def admin_item_id_lists_html() -> str:
     if threads:
         thread_rows = "".join(
             "<tr>"
-            "<td><div class='admin-preview admin-preview-icon' aria-label='Thread preview'>Thread</div></td>"
+            "<td><div class='moderation-preview moderation-preview-icon' aria-label='Thread preview'>Thread</div></td>"
             f"<td><code>{html.escape(item['id'])}</code><br><a href='/thread/{html.escape(item['id'], quote=True)}'>{html.escape(item['title'])}</a></td>"
             f"<td>{html.escape(str(item['reply_count']))} replies</td>"
-            f"<td>{admin_delete_checkbox_html(item['id'], item['title'])}</td>"
+            f"<td>{moderation_delete_checkbox_html(item['id'], item['title'])}</td>"
             "</tr>"
             for item in threads
         )
@@ -879,10 +879,10 @@ def admin_item_id_lists_html() -> str:
     if chat_messages:
         chat_rows = "".join(
             "<tr>"
-            "<td><div class='admin-preview admin-preview-icon' aria-label='Chat message preview'>Chat</div></td>"
+            "<td><div class='moderation-preview moderation-preview-icon' aria-label='Chat message preview'>Chat</div></td>"
             f"<td><code>{html.escape(item['id'])}</code><br><span class='muted'>{html.escape(item['nickname'])}</span>: {html.escape(item['message'])}</td>"
             f"<td>{html.escape(item['created_at'])}</td>"
-            f"<td>{admin_delete_checkbox_html(item['id'], 'chat message')}</td>"
+            f"<td>{moderation_delete_checkbox_html(item['id'], 'chat message')}</td>"
             "</tr>"
             for item in chat_messages
         )
@@ -892,10 +892,10 @@ def admin_item_id_lists_html() -> str:
     if attachments:
         attachment_rows = "".join(
             "<tr>"
-            f"<td>{admin_attachment_preview_html(item)}</td>"
+            f"<td>{moderation_attachment_preview_html(item)}</td>"
             f"<td><code>{html.escape(item['attachment_filename'])}</code><br><span class='muted'>{html.escape(item.get('attachment_original_filename') or 'attachment')}</span></td>"
             f"<td>{html.escape(item['parent_type'])}: {html.escape(item.get('parent_title') or item['parent_id'])}</td>"
-            f"<td>{admin_delete_checkbox_html(item['attachment_filename'], item.get('attachment_original_filename') or 'board attachment')}</td>"
+            f"<td>{moderation_delete_checkbox_html(item['attachment_filename'], item.get('attachment_original_filename') or 'board attachment')}</td>"
             "</tr>"
             for item in attachments
         )
@@ -903,12 +903,12 @@ def admin_item_id_lists_html() -> str:
         attachment_rows = "<tr><td colspan='4' class='muted'>No board attachments yet.</td></tr>"
 
     return f"""
-    <section aria-labelledby='admin-ids-heading'>
-      <h2 id='admin-ids-heading'>Recent item IDs</h2>
-      <p class='muted'>Select uploads, threads, chat messages, or board attachments, enter the admin password, then delete them in one batch. Showing the 25 most recent items in each category.</p>
-      <form action='/admin/delete' method='post' class='admin-batch-delete-form'>
-        <div class='admin-batch-controls'>
-          <label>Admin password <input id='admin-delete-password' name='password' type='password' autocomplete='current-password' required></label>
+    <section aria-labelledby='moderation-ids-heading'>
+      <h2 id='moderation-ids-heading'>Recent item IDs</h2>
+      <p class='muted'>Select uploads, threads, chat messages, or board attachments, enter the moderation password, then delete them in one batch. Showing the 25 most recent items in each category.</p>
+      <form action='/moderation/delete' method='post' class='moderation-batch-delete-form'>
+        <div class='moderation-batch-controls'>
+          <label>Moderation password <input id='moderation-delete-password' name='password' type='password' autocomplete='current-password' required></label>
           <button type='submit' class='danger-button'>Delete selected items</button>
         </div>
         <h3>Uploads</h3>
@@ -923,11 +923,11 @@ def admin_item_id_lists_html() -> str:
     </section>
     """
 
-def admin_page_html(message: str = "") -> str:
+def moderation_page_html(message: str = "") -> str:
     note = f"<p class='muted'>{html.escape(message)}</p>" if message else ""
     return f"""
-    <h1>Admin tools</h1>{note}<p class='muted'>Single-password local administration. Change FASTBOX_ADMIN_PASSWORD before deployment.</p>
-    {admin_item_id_lists_html()}
+    <h1>Moderation tools</h1>{note}<p class='muted'>Single-password local moderation. Change FASTBOX_ADMIN_PASSWORD before deployment.</p>
+    {moderation_item_id_lists_html()}
     <p><a href='/stats'>Storage statistics</a> - <a href='/config'>Configuration</a></p>
     """
 
@@ -942,8 +942,8 @@ def render_page(title: str, body: str) -> HTMLResponse:
         <title>{title} - FastBox</title><link rel="icon" href="/favicon.ico">
         <style>
         :root{{--accent:{accent};--accent-strong:{accent};--accent-soft:{accent_soft};--bg:#111;--surface:#171717;--surface-2:#101010;--text:#e8ffe8;--muted:#aaa;--border:#333;--mark:#e6ff57}}
-        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.admin-preview{{width:84px;height:64px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#080808;display:flex;align-items:center;justify-content:center;font-size:.8rem}}.admin-preview-icon{{color:var(--accent)}}.admin-batch-delete-form{{margin:0}}.admin-batch-controls{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}}.danger-button{{border-color:#ff5c7a;color:#ffb3c0}}.danger-button:hover{{background:rgba(255,92,122,.12)}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
-        </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/media">Media</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/stats">Stats</a><a href="/config">Config</a><a href="/admin">Admin</a><a href="/health">Health</a></nav>{body}</main></body></html>
+        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.moderation-preview{{width:84px;height:64px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#080808;display:flex;align-items:center;justify-content:center;font-size:.8rem}}.moderation-preview-icon{{color:var(--accent)}}.moderation-batch-delete-form{{margin:0}}.moderation-batch-controls{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}}.danger-button{{border-color:#ff5c7a;color:#ffb3c0}}.danger-button:hover{{background:rgba(255,92,122,.12)}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
+        </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/media">Media</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/stats">Stats</a><a href="/config">Config</a><a href="/moderation">Moderation</a><a href="/health">Health</a></nav>{body}</main></body></html>
     """.strip())
 
 
@@ -1417,7 +1417,7 @@ def create_app() -> FastAPI:
 
     @app.post("/config/accent", response_class=HTMLResponse)
     def update_accent(password: str = Form(""), accent_color: str = Form("")) -> HTMLResponse:
-        require_admin(password)
+        require_moderation(password)
         try:
             color = set_accent_color(accent_color)
         except ValueError as exc:
@@ -1428,32 +1428,32 @@ def create_app() -> FastAPI:
     def stats() -> HTMLResponse:
         return render_page("Storage statistics", stats_page_html())
 
-    @app.get("/admin", response_class=HTMLResponse)
-    def admin() -> HTMLResponse:
-        return render_page("Admin", admin_page_html())
+    @app.get("/moderation", response_class=HTMLResponse)
+    def moderation() -> HTMLResponse:
+        return render_page("Moderation", moderation_page_html())
 
-    @app.post("/admin/delete", response_class=HTMLResponse)
-    async def admin_delete(password: str = Form(""), item_ids: list[str] = Form(default=[])) -> HTMLResponse:
-        require_admin(password)
+    @app.post("/moderation/delete", response_class=HTMLResponse)
+    async def moderation_delete(password: str = Form(""), item_ids: list[str] = Form(default=[])) -> HTMLResponse:
+        require_moderation(password)
         if not item_ids:
             raise HTTPException(status_code=400, detail="Select at least one item to delete.")
 
         deleted: list[str] = []
         missing: list[str] = []
         for item_id in item_ids:
-            deleted_kind = admin_delete_item(item_id)
+            deleted_kind = moderation_delete_item(item_id)
             if deleted_kind is None:
                 missing.append(item_id)
             else:
                 deleted.append(f"{deleted_kind} {item_id}")
 
         if not deleted:
-            raise HTTPException(status_code=404, detail="No selected admin items were found.")
+            raise HTTPException(status_code=404, detail="No selected moderation items were found.")
 
         message = f"Deleted {len(deleted)} item(s): " + ", ".join(deleted)
         if missing:
             message += f". Not found: {', '.join(missing)}"
-        return render_page("Admin", admin_page_html(message))
+        return render_page("Moderation", moderation_page_html(message))
 
     @app.get("/health")
     def health() -> dict[str, str]:

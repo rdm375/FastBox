@@ -55,9 +55,9 @@ Open `/search?q=your-term` or use the search form. FastBox searches:
 
 Results are highlighted and can be filtered by content type.
 
-## Admin tools
+## Moderation tools
 
-Open `/admin` to delete uploads, board threads, chat messages, or individual message board attachments. The admin tools use one password from `FASTBOX_ADMIN_PASSWORD`; if unset, the development default is `fastbox`.
+Open `/moderation` to delete uploads, board threads, chat messages, or individual message board attachments. The moderation tools use one password from `FASTBOX_ADMIN_PASSWORD`; if unset, the development default is `fastbox`.
 
 Set a real password before deployment:
 
@@ -73,7 +73,7 @@ Open `/stats` to see upload counts, chat counts, board counts, database size, an
 
 ## Configuration
 
-Open `/config` to view safe runtime settings. The admin password value is never displayed.
+Open `/config` to view safe runtime settings. The moderation password value is never displayed.
 
 ## Backup
 
@@ -109,7 +109,7 @@ Use a browser-supported format such as MP4/WebM for video or MP3/OGG/WAV for aud
 **Search returns nothing**
 Confirm the content was created through FastBox so it was indexed.
 
-**Admin password fails**
+**Moderation password fails**
 Check your shell environment and restart the app after changing `FASTBOX_ADMIN_PASSWORD`.
 
 ## FAQ
@@ -152,6 +152,6 @@ export FASTBOX_ACCENT_COLOR="#50dcff"
 
 Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.
 
-## Admin item IDs
+## Moderation item IDs
 
-The Admin page shows the 25 most recent uploads, threads, chat messages, and message board attachments with previews, IDs, and selection checkboxes. Select one or more rows, enter the admin password once at the top of the Recent item IDs section, then click **Delete selected items**. FastBox detects whether each selected ID belongs to an upload, thread, chat message, or board attachment, so no separate item type is required. Deleting a board attachment removes the stored image and clears it from its thread or reply without deleting the text post.
+The Moderation page shows the 25 most recent uploads, threads, chat messages, and message board attachments with previews, IDs, and selection checkboxes. Select one or more rows, enter the moderation password once at the top of the Recent item IDs section, then click **Delete selected items**. FastBox detects whether each selected ID belongs to an upload, thread, chat message, or board attachment, so no separate item type is required. Deleting a board attachment removes the stored image and clears it from its thread or reply without deleting the text post.

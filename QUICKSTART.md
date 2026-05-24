@@ -13,7 +13,7 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
 ```
 
-## 3. Set an admin password
+## 3. Set an admin/moderator password
 
 ```bash
 export FASTBOX_ADMIN_PASSWORD='change-this-password'
@@ -43,7 +43,7 @@ Open `http://127.0.0.1:8000`.
 - `/search?q=term` unified search
 - `/stats` storage statistics
 - `/config` safe configuration display
-- `/admin` delete tools
+- `/moderation` delete tools
 
 ## 6. Run tests
 
@@ -87,6 +87,6 @@ export FASTBOX_ACCENT_COLOR="#50dcff"
 
 Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.
 
-## Finding IDs for admin cleanup
+## Finding IDs for moderation cleanup
 
-Open `/admin` to view recent uploads, threads, chat messages, and message board attachments with compact previews. Select one or more rows, enter the admin password once, then click **Delete selected items**; no separate item type is required.
+Open `/moderation` to view recent uploads, threads, chat messages, and message board attachments with compact previews. Select one or more rows, enter the moderation password once, then click **Delete selected items**; no separate item type is required.

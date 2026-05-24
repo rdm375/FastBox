@@ -32,7 +32,7 @@ FastBox gives a local network a lightweight shared space for:
 - persistent threaded message board posts
 - browser-native media previews
 - unified full-text search
-- simple admin cleanup tools
+- simple moderation cleanup tools
 - storage statistics
 
 It is designed for classrooms, workshops, hackathons, LANs, events, makerspaces, homelabs, and offline-first experiments.
@@ -101,9 +101,9 @@ FastBox is intentionally compact. The main application lives in `fastbox.py`, ba
 - highlighted matches
 - safe query normalization
 
-### Admin and operations
+### Moderation and operations
 
-- single admin password
+- single moderation password
 - delete uploads
 - delete board threads
 - delete chat messages
@@ -165,7 +165,7 @@ FastBox uses environment variables for its small configuration surface.
 | --- | --- | --- |
 | `HOST` | `0.0.0.0` | Uvicorn bind host |
 | `PORT` | `8000` | Uvicorn port |
-| `FASTBOX_ADMIN_PASSWORD` | `fastbox` | Admin password for delete tools |
+| `FASTBOX_ADMIN_PASSWORD` | `fastbox` | Moderation password for delete tools |
 | `FASTBOX_LOG_LEVEL` | `INFO` | Logging level |
 
 Recommended:
@@ -330,7 +330,7 @@ Implemented protections include:
 - Markdown escaping and HTML sanitization
 - safe FTS5 query normalization
 - graceful error pages
-- admin delete actions behind a single password
+- moderation delete actions behind a single password
 
 FastBox does **not** provide:
 
@@ -417,7 +417,7 @@ Test:
 - duplicate filenames
 - XSS payloads in chat and posts
 - malformed WebSocket payloads
-- bad admin passwords
+- bad admin/moderator passwords
 - missing files with valid metadata
 - unsupported attachment MIME types
 - punctuation-heavy search queries
@@ -434,9 +434,9 @@ No. Once dependencies are installed, it can run entirely on a local network.
 
 No. Normal use is anonymous by design.
 
-### Can admins delete content?
+### Can moderators delete content?
 
-Yes. Admin delete tools are protected by a single password.
+Yes. Moderation delete tools are protected by a single password.
 
 ### Does FastBox transcode media?
 
@@ -477,7 +477,7 @@ Good first contributions:
 - improve documentation
 - add deployment examples
 - add optional themes
-- improve admin workflows
+- improve moderation workflows
 
 Before opening a PR:
 
@@ -519,9 +519,9 @@ export FASTBOX_ACCENT_COLOR="#50dcff"
 
 Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.
 
-### Admin item IDs
+### Moderation item IDs
 
-The `/admin` page includes compact preview tables for recent uploads, threads, chat messages, and board attachments. Select one or more rows with the checkboxes, enter the admin password once, then click **Delete selected items** to batch-delete the selected content. Board attachment rows use the stored attachment filename as the item ID and can be deleted independently of their parent post.
+The `/moderation` page includes compact preview tables for recent uploads, threads, chat messages, and board attachments. Select one or more rows with the checkboxes, enter the moderation password once, then click **Delete selected items** to batch-delete the selected content. Board attachment rows use the stored attachment filename as the item ID and can be deleted independently of their parent post.
 
 
 ## License
