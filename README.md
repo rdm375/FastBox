@@ -509,7 +509,7 @@ FastBox uses the standard vanilla JavaScript drag-and-drop pattern: prevent defa
 
 ## Accent color theming
 
-FastBox supports lightweight accent-color theming without a full theme engine. Open `/config`, choose a color, enter the admin password, and save. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
+FastBox supports lightweight configuration without a full settings subsystem. After signing in through `/portal`, open `/config` to change the maximum general upload size, maximum board attachment size, and accent color. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
 
 You can also set the first-run default with:
 
@@ -530,7 +530,7 @@ FastBox includes a lightweight admin portal at `/portal`.
 Sign in with the configured admin password to access the operational pages from one place:
 
 - **Stats** — storage and database usage
-- **Config** — runtime configuration and accent-color settings
+- **Config** — upload limits, board attachment limits, and accent-color settings
 - **Moderation** — batch delete uploads, board threads, chat messages, and board attachments
 - **Health** — JSON service health check
 

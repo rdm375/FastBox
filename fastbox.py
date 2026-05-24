@@ -208,6 +208,60 @@ def set_accent_color(value: str) -> str:
     return color
 
 
+def validate_megabytes(value: str | int | None, *, label: str) -> int:
+    """Return a safe positive megabyte value for runtime size settings."""
+    try:
+        megabytes = int(str(value or "").strip())
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a whole number of megabytes.") from exc
+    if megabytes < 1 or megabytes > 10240:
+        raise ValueError(f"{label} must be between 1 and 10240 MB.")
+    return megabytes
+
+
+def bytes_to_megabytes(size_bytes: int) -> int:
+    """Convert a byte limit to whole megabytes for configuration forms."""
+    return max(1, int(size_bytes) // (1024 * 1024))
+
+
+def megabytes_to_bytes(megabytes: int) -> int:
+    """Convert whole megabytes to bytes."""
+    return int(megabytes) * 1024 * 1024
+
+
+def get_size_limit(setting_key: str, default_bytes: int) -> int:
+    """Read a persisted megabyte limit, falling back to the current constant."""
+    raw_value = get_setting(setting_key, "")
+    if not raw_value:
+        return int(default_bytes)
+    try:
+        return megabytes_to_bytes(validate_megabytes(raw_value, label=setting_key))
+    except ValueError:
+        return int(default_bytes)
+
+
+def get_max_upload_bytes() -> int:
+    """Return the active maximum upload size in bytes."""
+    return get_size_limit("max_upload_mb", MAX_UPLOAD_BYTES)
+
+
+def get_max_attachment_bytes() -> int:
+    """Return the active maximum board attachment size in bytes."""
+    return get_size_limit("max_attachment_mb", MAX_ATTACHMENT_BYTES)
+
+
+def set_runtime_configuration(*, max_upload_mb: str | int, max_attachment_mb: str | int, accent_color: str) -> dict[str, Any]:
+    """Validate and persist user-editable runtime settings."""
+    upload_mb = validate_megabytes(max_upload_mb, label="Max upload")
+    attachment_mb = validate_megabytes(max_attachment_mb, label="Max attachment")
+    color = validate_accent_color(accent_color)
+    set_setting("max_upload_mb", str(upload_mb))
+    set_setting("max_attachment_mb", str(attachment_mb))
+    set_setting("accent_color", color)
+    logger.info("Updated configuration: max_upload=%s MB max_attachment=%s MB accent=%s", upload_mb, attachment_mb, color)
+    return {"max_upload_mb": upload_mb, "max_attachment_mb": attachment_mb, "accent_color": color}
+
+
 def accent_soft_rgba(color: str, alpha: float = 0.18) -> str:
     """Return a soft RGBA background color derived from a hex accent."""
     safe = validate_accent_color(color).lstrip("#")
@@ -536,7 +590,7 @@ async def save_file_to_directory(file: UploadFile, directory: Path, max_bytes: i
 async def save_upload(file: UploadFile) -> dict[str, Any]:
     original_filename = validate_upload(file)
     file.filename = original_filename
-    saved = await save_file_to_directory(file, UPLOADS_DIR, MAX_UPLOAD_BYTES)
+    saved = await save_file_to_directory(file, UPLOADS_DIR, get_max_upload_bytes())
     assert saved is not None
     upload_id = Path(saved["stored_filename"]).stem
     uploaded_at = now_iso()
@@ -547,7 +601,7 @@ async def save_upload(file: UploadFile) -> dict[str, Any]:
 async def save_optional_attachment(file: UploadFile | None) -> dict[str, Any] | None:
     if file is None or not file.filename:
         return None
-    return await save_file_to_directory(file, ATTACHMENTS_DIR, MAX_ATTACHMENT_BYTES, ALLOWED_ATTACHMENT_TYPES)
+    return await save_file_to_directory(file, ATTACHMENTS_DIR, get_max_attachment_bytes(), ALLOWED_ATTACHMENT_TYPES)
 
 
 def create_thread(*, title: str, nickname: str, body: str, attachment: dict[str, Any] | None = None, thread_id: str | None = None, created_at: str | None = None) -> dict[str, Any]:
@@ -694,8 +748,8 @@ def app_config() -> dict[str, Any]:
         "port": PORT,
         "database": str(DATABASE_PATH),
         "storage": str(STORAGE_DIR),
-        "max_upload": format_file_size(MAX_UPLOAD_BYTES),
-        "max_attachment": format_file_size(MAX_ATTACHMENT_BYTES),
+        "max_upload": format_file_size(get_max_upload_bytes()),
+        "max_attachment": format_file_size(get_max_attachment_bytes()),
         "moderation_password_configured": bool(ADMIN_PASSWORD),
         "log_level": LOG_LEVEL,
         "accent_color": get_accent_color(),
@@ -800,17 +854,39 @@ def portal_redirect() -> RedirectResponse:
     return RedirectResponse(url="/portal", status_code=status.HTTP_303_SEE_OTHER)
 
 def config_page_html(message: str = "") -> str:
-    """Render runtime configuration and the lightweight accent-color control."""
-    rows = "".join(f"<tr><th>{html.escape(str(key))}</th><td>{html.escape(str(value))}</td></tr>" for key, value in app_config().items())
+    """Render runtime configuration with editable values inside the settings table."""
+    config = app_config()
     note = f"<p class='muted'>{html.escape(message)}</p>" if message else ""
     accent = html.escape(get_accent_color(), quote=True)
+    upload_mb = html.escape(str(bytes_to_megabytes(get_max_upload_bytes())), quote=True)
+    attachment_mb = html.escape(str(bytes_to_megabytes(get_max_attachment_bytes())), quote=True)
+    editable_rows = {
+        "max_upload": (
+            f"<input name='max_upload_mb' type='number' min='1' max='10240' step='1' "
+            f"value='{upload_mb}' aria-label='Maximum upload size in megabytes' required> MB"
+        ),
+        "max_attachment": (
+            f"<input name='max_attachment_mb' type='number' min='1' max='10240' step='1' "
+            f"value='{attachment_mb}' aria-label='Maximum board attachment size in megabytes' required> MB"
+        ),
+        "accent_color": (
+            f"<input name='accent_color' type='color' value='{accent}' aria-label='Accent color'> "
+            f"<code>{accent}</code>"
+        ),
+    }
+    rows = "".join(
+        f"<tr><th>{html.escape(str(key))}</th><td>{editable_rows.get(key, html.escape(str(value)))}</td></tr>"
+        for key, value in config.items()
+    )
     return f"""
-    <h1>Configuration</h1>{note}<p class='muted'>Runtime settings stay intentionally small. The accent color is persisted in SQLite and applied through CSS variables.</p>
-    <form action='/config/accent' method='post' class='thread-form'>
-      <label>Accent color <input name='accent_color' type='color' value='{accent}' aria-label='Choose accent color'></label>
-      <button type='submit'>Save accent color</button>
+    <h1>Configuration</h1>{note}<p class='muted'>Runtime settings stay intentionally small. Editable values are saved in SQLite.</p>
+    <form action='/config/settings' method='post' class='config-form'>
+      <table>{rows}</table>
+      <div class='inline-form config-actions'>
+        <p class='muted'>Authenticated through the admin portal.</p>
+        <button type='submit'>Save configuration</button>
+      </div>
     </form>
-    <table>{rows}</table>
     """
 
 
@@ -958,7 +1034,7 @@ def portal_login_page_html(message: str = "") -> str:
     return f"""
     <h1>Admin portal</h1>{note}
     <p class='muted'>Sign in once to access operational pages for this FastBox instance.</p>
-    <form action='/portal/login' method='post' class='thread-form'>
+    <form action='/portal/login' method='post' class='inline-form'>
       <label>Admin password <input name='password' type='password' autocomplete='current-password' required autofocus></label>
       <button type='submit'>Log in</button>
     </form>
@@ -990,7 +1066,7 @@ def render_page(title: str, body: str) -> HTMLResponse:
         <title>{title} - FastBox</title><link rel="icon" href="/favicon.ico">
         <style>
         :root{{--accent:{accent};--accent-strong:{accent};--accent-soft:{accent_soft};--bg:#111;--surface:#171717;--surface-2:#101010;--text:#e8ffe8;--muted:#aaa;--border:#333;--mark:#e6ff57}}
-        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.moderation-preview{{width:84px;height:64px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#080808;display:flex;align-items:center;justify-content:center;font-size:.8rem}}.moderation-preview-icon{{color:var(--accent)}}.moderation-batch-delete-form{{margin:0}}.moderation-batch-controls{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}}.danger-button{{border-color:#ff5c7a;color:#ffb3c0}}.danger-button:hover{{background:rgba(255,92,122,.12)}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
+        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.inline-form{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem}}.inline-form label{{display:grid;gap:.2rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.moderation-preview{{width:84px;height:64px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#080808;display:flex;align-items:center;justify-content:center;font-size:.8rem}}.moderation-preview-icon{{color:var(--accent)}}.moderation-batch-delete-form{{margin:0}}.moderation-batch-controls{{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}}.danger-button{{border-color:#ff5c7a;color:#ffb3c0}}.danger-button:hover{{background:rgba(255,92,122,.12)}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
         </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/media">Media</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/portal">Admin Portal</a></nav>{body}</main></body></html>
     """.strip())
 
@@ -1084,7 +1160,7 @@ def classify_media_type(mime_type: str | None) -> str:
 
 def should_generate_thumbnail(media_kind: str, mime_type: str | None, size_bytes: int) -> bool:
     """Phase 4 keeps thumbnails lightweight: image files use themselves as previews."""
-    return media_kind == "image" and int(size_bytes) <= MAX_UPLOAD_BYTES and (mime_type or "").lower() != "image/svg+xml"
+    return media_kind == "image" and int(size_bytes) <= get_max_upload_bytes() and (mime_type or "").lower() != "image/svg+xml"
 
 
 def build_media_item(upload: dict[str, Any]) -> dict[str, Any]:
@@ -1481,12 +1557,24 @@ def create_app() -> FastAPI:
 
     @app.get("/config", response_class=HTMLResponse)
     def config(request: Request):
+        if not portal_authenticated(request):
+            return portal_redirect()
         return render_page("Configuration", config_page_html())
 
-    @app.post("/config/accent", response_class=HTMLResponse)
-    def update_accent(request: Request, password: str = Form(""), accent_color: str = Form("")):
+    @app.post("/config/settings", response_class=HTMLResponse)
+    def update_configuration(request: Request, max_upload_mb: str = Form(""), max_attachment_mb: str = Form(""), accent_color: str = Form("")):
         if not portal_authenticated(request):
-            require_moderation(password)
+            raise HTTPException(status_code=403, detail="Admin portal login required.")
+        try:
+            settings = set_runtime_configuration(max_upload_mb=max_upload_mb, max_attachment_mb=max_attachment_mb, accent_color=accent_color)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return render_page("Configuration", config_page_html(f"Configuration updated: max upload {settings['max_upload_mb']} MB, max attachment {settings['max_attachment_mb']} MB, accent {settings['accent_color']}."))
+
+    @app.post("/config/accent", response_class=HTMLResponse)
+    def update_accent(request: Request, accent_color: str = Form("")):
+        if not portal_authenticated(request):
+            raise HTTPException(status_code=403, detail="Admin portal login required.")
         try:
             color = set_accent_color(accent_color)
         except ValueError as exc:

@@ -13,7 +13,7 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
 ```
 
-## 3. Set an admin/moderator password
+## 3. Set an admin password
 
 ```bash
 export FASTBOX_ADMIN_PASSWORD='change-this-password'
@@ -42,7 +42,7 @@ Open `http://127.0.0.1:8000`.
 - `/board` threaded message board
 - `/search?q=term` unified search
 - `/stats` storage statistics
-- `/config` safe configuration display
+- `/config` portal-protected configuration editor
 - `/moderation` delete tools
 
 ## 6. Run tests
@@ -77,7 +77,7 @@ FastBox uses the standard vanilla JavaScript drag-and-drop pattern: prevent defa
 
 ## Accent color theming
 
-FastBox supports lightweight accent-color theming without a full theme engine. Open `/config`, choose a color, enter the admin password, and save. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
+FastBox supports lightweight configuration without a full settings subsystem. After signing in through `/portal`, open `/config` to change the maximum general upload size, maximum board attachment size, and accent color. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
 
 You can also set the first-run default with:
 

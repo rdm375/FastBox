@@ -73,7 +73,7 @@ Open `/stats` to see upload counts, chat counts, board counts, database size, an
 
 ## Configuration
 
-Open `/config` to view safe runtime settings. The moderation password value is never displayed.
+Open `/config` after signing in through `/portal` to view safe runtime settings and edit the existing `max_upload`, `max_attachment`, and `accent_color` values in the configuration table. Because the page is protected by the portal session, there is no separate password field on the configuration form.
 
 ## Backup
 
@@ -142,7 +142,7 @@ FastBox uses the standard vanilla JavaScript drag-and-drop pattern: prevent defa
 
 ## Accent color theming
 
-FastBox supports lightweight accent-color theming without a full theme engine. Open `/config`, choose a color, enter the moderation password, and save. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
+FastBox supports lightweight configuration without a full settings subsystem. After signing in through `/portal`, open `/config` to change the maximum general upload size, maximum board attachment size, and accent color. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
 
 You can also set the first-run default with:
 

@@ -14,6 +14,8 @@ def test_v1_config_stats_and_pages(client, isolated_fastbox, tmp_path):
     assert "Moderation tools" in isolated_fastbox.moderation_page_html("Done")
     assert "Recent item IDs" in isolated_fastbox.moderation_page_html("Done")
     assert "Return home" in isolated_fastbox.error_page_html(404, "Missing")
+    assert client.get("/config", follow_redirects=False).status_code == 303
+    client.post("/portal/login", data={"password": "fastbox"}, follow_redirects=False)
     assert client.get("/config").status_code == 200
     assert client.get("/stats").status_code == 200
     assert client.get("/moderation").status_code == 200
