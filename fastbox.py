@@ -845,8 +845,9 @@ def build_media_item(upload: dict[str, Any]) -> dict[str, Any]:
     item.update({
         "mime_type": mime_type,
         "media_kind": media_kind,
-        "thumbnail_url": f"/download/{upload['id']}" if should_generate_thumbnail(media_kind, mime_type, int(upload["size_bytes"])) else None,
+        "thumbnail_url": f"/view/{upload['id']}" if should_generate_thumbnail(media_kind, mime_type, int(upload["size_bytes"])) else None,
         "detail_url": f"/media/{upload['id']}",
+        "view_url": f"/view/{upload['id']}",
         "download_url": f"/download/{upload['id']}",
     })
     return item
@@ -862,7 +863,7 @@ def list_media(filter_kind: str = "all") -> list[dict[str, Any]]:
 
 
 def render_media_preview(item: dict[str, Any], *, detail: bool = False) -> str:
-    src = f"/download/{item['id']}"
+    src = item.get("view_url") or f"/view/{item['id']}"
     name = html.escape(item["original_filename"])
     mime = html.escape(item.get("mime_type") or "application/octet-stream")
     kind = item.get("media_kind", "other")
@@ -1089,6 +1090,27 @@ def create_app() -> FastAPI:
             "display_size": format_file_size(saved["size_bytes"]),
             "uploaded_at": saved["uploaded_at"],
         })
+
+    @app.get("/view/{upload_id}")
+    def view_upload(upload_id: str) -> FileResponse:
+        """Serve an uploaded file inline for browser-native previews.
+
+        The /download route intentionally uses an attachment disposition. Media
+        previews must not use that route, because browsers may immediately
+        download preview sources when the media page renders.
+        """
+        item = get_upload(upload_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="Upload not found.")
+        path = (UPLOADS_DIR / item["stored_filename"]).resolve()
+        if UPLOADS_DIR.resolve() not in path.parents or not path.exists() or not path.is_file():
+            raise HTTPException(status_code=404, detail="Stored file is missing.")
+        return FileResponse(
+            path,
+            media_type=item.get("content_type") or "application/octet-stream",
+            filename=item["original_filename"],
+            headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(item['original_filename'])}"},
+        )
 
     @app.get("/download/{upload_id}")
     def download(upload_id: str) -> FileResponse:

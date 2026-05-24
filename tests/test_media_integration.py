@@ -61,8 +61,8 @@ def test_media_file_serving_uses_download_endpoint(client):
     upload(client, "photo.webp", b"webp", "image/webp")
     listing = client.get("/media?type=image")
     import re
-    match = re.search(r'src="/download/([^"]+)"', listing.text)
+    match = re.search(r'src="/view/([^"]+)"', listing.text)
     assert match
-    served = client.get(f"/download/{match.group(1)}")
+    served = client.get(f"/view/{match.group(1)}")
     assert served.status_code == 200
     assert served.content == b"webp"

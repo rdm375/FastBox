@@ -42,7 +42,7 @@ def test_build_media_item_adds_preview_metadata(isolated_fastbox):
     assert item["media_kind"] == "image"
     assert item["mime_type"] == "image/png"
     assert item["detail_url"] == "/media/abc123"
-    assert item["thumbnail_url"] == "/download/abc123"
+    assert item["thumbnail_url"] == "/view/abc123"
 
 
 def test_render_media_preview_helpers(isolated_fastbox):
