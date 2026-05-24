@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 
 
 def test_init_db_creates_database_and_tables(isolated_fastbox):
     isolated_fastbox.init_db()
 
     assert isolated_fastbox.DATABASE_PATH.exists()
-    with sqlite3.connect(isolated_fastbox.DATABASE_PATH) as connection:
+    with closing(sqlite3.connect(isolated_fastbox.DATABASE_PATH)) as connection:
         tables = {
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")

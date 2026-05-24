@@ -190,3 +190,100 @@ def test_admin_link_is_not_advertised_in_public_navigation(client):
     direct = client.get('/admin')
     assert direct.status_code == 200
     assert b'Admin password' in direct.content
+
+
+def test_v1_configuration_fallback_branches(isolated_fastbox):
+    isolated_fastbox.init_db()
+    isolated_fastbox.set_setting("accent_color", "not-a-color")
+    assert isolated_fastbox.get_accent_color() == isolated_fastbox.DEFAULT_ACCENT_COLOR
+    with pytest.raises(ValueError, match="whole number"):
+        isolated_fastbox.validate_megabytes("abc", label="Limit")
+    isolated_fastbox.set_setting("max_upload_mb", "abc")
+    assert isolated_fastbox.get_max_upload_bytes() == isolated_fastbox.MAX_UPLOAD_BYTES
+
+
+def test_v1_moderation_preview_branches(client, isolated_fastbox):
+    samples = [
+        ("pic.png", b"png", "image/png", "<img"),
+        ("movie.mp4", b"video", "video/mp4", "<video"),
+        ("sound.mp3", b"audio", "audio/mpeg", "Audio"),
+        ("doc.pdf", b"%PDF", "application/pdf", "PDF"),
+    ]
+    previews = []
+    for filename, content, content_type, expected in samples:
+        response = client.post("/upload", files={"file": (filename, content, content_type)})
+        assert response.status_code == 200
+        item = isolated_fastbox.get_upload(response.json()["id"])
+        preview = isolated_fastbox.moderation_upload_preview_html(item)
+        previews.append(preview)
+        assert expected in preview
+    assert len(previews) == 4
+
+
+def test_v1_admin_portal_and_session_routes(client, isolated_fastbox):
+    invalid = client.post("/admin/login", data={"password": "wrong"})
+    assert invalid.status_code == 200
+    assert "Invalid admin password" in invalid.text
+
+    assert "Admin links" in isolated_fastbox.portal_page_html()
+    login = client.post("/admin/login", data={"password": "fastbox"}, follow_redirects=False)
+    assert login.status_code == 303
+    authed = client.get("/admin")
+    assert authed.status_code == 200
+    assert "Admin links" in authed.text
+
+    logout = client.post("/admin/logout", follow_redirects=False)
+    assert logout.status_code == 303
+    assert "fastbox_admin_session" in logout.headers.get("set-cookie", "")
+
+
+def test_v1_files_list_and_invalid_view(client):
+    invalid = client.get("/files?view=bad")
+    assert invalid.status_code == 400
+    list_view = client.get("/files?view=list")
+    assert list_view.status_code == 200
+    assert "compact table" in list_view.text
+
+
+def test_v1_view_upload_error_branches(client, isolated_fastbox):
+    assert client.get("/view/missing").status_code == 404
+    response = client.post("/upload", files={"file": ("gone.txt", b"gone", "text/plain")})
+    assert response.status_code == 200
+    upload = isolated_fastbox.list_uploads()[0]
+    (isolated_fastbox.UPLOADS_DIR / upload["stored_filename"]).unlink()
+    assert client.get(f"/view/{upload['id']}").status_code == 404
+
+
+def test_v1_delete_board_attachment_invalid_name(isolated_fastbox):
+    isolated_fastbox.init_db()
+    assert isolated_fastbox.delete_board_attachment("") is False
+
+
+def test_v1_config_post_and_moderation_missing_branch(client, isolated_fastbox):
+    forbidden = client.post(
+        "/config/settings",
+        data={"max_upload_mb": "10", "max_attachment_mb": "5", "accent_color": "#50dcff"},
+    )
+    assert forbidden.status_code == 403
+
+    login = client.post("/admin/login", data={"password": "fastbox"}, follow_redirects=False)
+    assert login.status_code == 303
+    bad_config = client.post(
+        "/config/settings",
+        data={"max_upload_mb": "bad", "max_attachment_mb": "5", "accent_color": "#50dcff"},
+    )
+    assert bad_config.status_code == 400
+
+    ok_config = client.post(
+        "/config/settings",
+        data={"max_upload_mb": "11", "max_attachment_mb": "6", "accent_color": "#ff7850"},
+    )
+    assert ok_config.status_code == 200
+    assert "Configuration updated" in ok_config.text
+
+    response = client.post("/upload", files={"file": ("mixed.txt", b"delete", "text/plain")})
+    assert response.status_code == 200
+    upload = isolated_fastbox.list_uploads()[0]
+    mixed = client.post("/moderation/delete", data={"item_ids": [upload["id"], "missing-id"]})
+    assert mixed.status_code == 200
+    assert "Not found: missing-id" in mixed.text

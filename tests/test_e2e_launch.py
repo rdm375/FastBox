@@ -144,19 +144,32 @@ def test_browser_upload_download_file_picker_and_drag_drop(tmp_path: Path):
                 assert "browser.txt" in page.text_content("body")
 
                 page.goto(base_url)
-                page.dispatch_event(
-                    "#dropzone",
-                    "drop",
-                    {
-                        "dataTransfer": {
-                            "files": [
-                                {
-                                    "name": "dragdrop.txt",
-                                    "mimeType": "text/plain",
-                                    "buffer": drag_file.read_bytes(),
-                                }
-                            ]
+                # Build the drag/drop payload inside the browser. Playwright's
+                # Python dispatch_event helper does not reliably serialize file
+                # buffers into DataTransfer.files across browser versions, which
+                # can make this test skip even when real drag/drop works.
+                page.evaluate(
+                    """
+                    ({ selector, filename, mimeType, text }) => {
+                        const target = document.querySelector(selector);
+                        const dataTransfer = new DataTransfer();
+                        dataTransfer.items.add(new File([text], filename, { type: mimeType }));
+
+                        for (const eventName of ['dragenter', 'dragover', 'drop']) {
+                            const event = new DragEvent(eventName, {
+                                bubbles: true,
+                                cancelable: true,
+                                dataTransfer,
+                            });
+                            target.dispatchEvent(event);
                         }
+                    }
+                    """,
+                    {
+                        "selector": "#dropzone",
+                        "filename": "dragdrop.txt",
+                        "mimeType": "text/plain",
+                        "text": drag_file.read_text(encoding="utf-8"),
                     },
                 )
                 page.wait_for_function("document.body.innerText.includes(\"dragdrop.txt\")")
