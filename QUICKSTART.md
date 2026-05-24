@@ -86,3 +86,7 @@ export FASTBOX_ACCENT_COLOR="#50dcff"
 ```
 
 Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.
+
+## Finding IDs for admin cleanup
+
+Open `/admin` to view recent uploads and threads with compact previews. Enter the admin password once, then use the row-level **Delete item** buttons; no separate item type is required.

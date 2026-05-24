@@ -151,3 +151,7 @@ export FASTBOX_ACCENT_COLOR="#50dcff"
 ```
 
 Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.
+
+## Admin item IDs
+
+The Admin page shows the 25 most recent uploads and threads with previews, IDs, and row-level **Delete item** buttons. Enter the admin password once at the top of the Recent item IDs section; FastBox detects whether the selected ID belongs to an upload or thread, so no separate item type is required.

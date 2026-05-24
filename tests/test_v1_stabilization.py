@@ -12,6 +12,7 @@ def test_v1_config_stats_and_pages(client, isolated_fastbox, tmp_path):
     assert "Configuration" in isolated_fastbox.config_page_html()
     assert "Storage statistics" in isolated_fastbox.stats_page_html()
     assert "Admin tools" in isolated_fastbox.admin_page_html("Done")
+    assert "Recent item IDs" in isolated_fastbox.admin_page_html("Done")
     assert "Return home" in isolated_fastbox.error_page_html(404, "Missing")
     assert client.get("/config").status_code == 200
     assert client.get("/stats").status_code == 200
@@ -23,16 +24,18 @@ def test_v1_admin_password_and_delete_upload(client, isolated_fastbox):
     response = client.post("/upload", files={"file": ("admin.txt", b"delete me", "text/plain")})
     assert response.status_code == 200
     upload = isolated_fastbox.list_uploads()[0]
+    admin_html = isolated_fastbox.admin_page_html()
+    assert upload["id"] in admin_html
+    assert "Delete item" in admin_html
+    assert "Admin password for delete buttons" in admin_html
     assert isolated_fastbox.admin_password_valid("fastbox")
     with pytest.raises(isolated_fastbox.HTTPException):
         isolated_fastbox.require_admin("wrong")
-    bad = client.post("/admin/delete", data={"password": "wrong", "kind": "upload", "item_id": upload["id"]})
+    bad = client.post("/admin/delete", data={"password": "wrong", "item_id": upload["id"]})
     assert bad.status_code == 403
-    missing = client.post("/admin/delete", data={"password": "fastbox", "kind": "upload", "item_id": "missing"})
+    missing = client.post("/admin/delete", data={"password": "fastbox", "item_id": "missing"})
     assert missing.status_code == 404
-    bad_kind = client.post("/admin/delete", data={"password": "fastbox", "kind": "bogus", "item_id": upload["id"]})
-    assert bad_kind.status_code == 400
-    ok = client.post("/admin/delete", data={"password": "fastbox", "kind": "upload", "item_id": upload["id"]})
+    ok = client.post("/admin/delete", data={"password": "fastbox", "item_id": upload["id"]})
     assert ok.status_code == 200
     assert isolated_fastbox.get_upload(upload["id"]) is None
     assert not isolated_fastbox.delete_upload("missing")
@@ -42,7 +45,7 @@ def test_v1_admin_delete_thread(client, isolated_fastbox):
     thread = isolated_fastbox.create_thread(title="Admin thread", nickname="Ada", body="hello")
     isolated_fastbox.create_reply(thread_id=thread["id"], nickname="Bob", body="reply")
     assert not isolated_fastbox.delete_thread("missing")
-    ok = client.post("/admin/delete", data={"password": "fastbox", "kind": "thread", "item_id": thread["id"]})
+    ok = client.post("/admin/delete", data={"password": "fastbox", "item_id": thread["id"]})
     assert ok.status_code == 200
     assert isolated_fastbox.get_thread(thread["id"]) is None
 

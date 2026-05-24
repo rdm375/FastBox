@@ -714,19 +714,104 @@ def stats_page_html() -> str:
     return f"<h1>Storage statistics</h1><p class='muted'>Use these values for housekeeping and backup checks.</p><table>{rows}</table>"
 
 
+def admin_delete_item(item_id: str) -> str | None:
+    """Delete an admin item by ID without requiring the UI to choose a type."""
+    if delete_upload(item_id):
+        return "upload"
+    if delete_thread(item_id):
+        return "thread"
+    return None
+
+
+def admin_upload_preview_html(item: dict[str, Any]) -> str:
+    """Render a compact preview for an upload shown on the admin page."""
+    media = build_media_item(item)
+    name = html.escape(item["original_filename"])
+    kind = media["media_kind"]
+    src = html.escape(media["view_url"], quote=True)
+    if kind == "image":
+        return f'<img class="admin-preview" src="{src}" alt="Preview of {name}">'
+    if kind == "video":
+        return f'<video class="admin-preview" src="{src}" muted preload="metadata" aria-label="Video preview for {name}"></video>'
+    if kind == "audio":
+        return "<div class='admin-preview admin-preview-icon' aria-label='Audio file preview'>Audio</div>"
+    if kind == "pdf":
+        return "<div class='admin-preview admin-preview-icon' aria-label='PDF file preview'>PDF</div>"
+    return "<div class='admin-preview admin-preview-icon' aria-label='File preview'>File</div>"
+
+
+def admin_delete_form_html(item_id: str) -> str:
+    """Render a one-click delete form for an admin item row."""
+    safe_id = html.escape(item_id, quote=True)
+    return (
+        "<form action='/admin/delete' method='post' class='inline-delete-form'>"
+        f"<input type='hidden' name='item_id' value='{safe_id}'>"
+        "<input type='hidden' name='password' value=''>"
+        "<button type='submit' class='danger-button'>Delete item</button>"
+        "</form>"
+    )
+
+
+def admin_item_id_lists_html() -> str:
+    """Render recent admin-manageable items with previews and delete buttons."""
+    uploads = list_uploads(limit=25)
+    threads = list_threads(limit=25)
+
+    if uploads:
+        upload_rows = "".join(
+            "<tr>"
+            f"<td>{admin_upload_preview_html(item)}</td>"
+            f"<td><code>{html.escape(item['id'])}</code><br><span class='muted'>{html.escape(item['original_filename'])}</span></td>"
+            f"<td>{html.escape(item['display_size'])}</td>"
+            f"<td>{admin_delete_form_html(item['id'])}</td>"
+            "</tr>"
+            for item in uploads
+        )
+    else:
+        upload_rows = "<tr><td colspan='4' class='muted'>No uploads yet.</td></tr>"
+
+    if threads:
+        thread_rows = "".join(
+            "<tr>"
+            "<td><div class='admin-preview admin-preview-icon' aria-label='Thread preview'>Thread</div></td>"
+            f"<td><code>{html.escape(item['id'])}</code><br><a href='/thread/{html.escape(item['id'], quote=True)}'>{html.escape(item['title'])}</a></td>"
+            f"<td>{html.escape(str(item['reply_count']))} replies</td>"
+            f"<td>{admin_delete_form_html(item['id'])}</td>"
+            "</tr>"
+            for item in threads
+        )
+    else:
+        thread_rows = "<tr><td colspan='4' class='muted'>No threads yet.</td></tr>"
+
+    return f"""
+    <section aria-labelledby='admin-ids-heading'>
+      <h2 id='admin-ids-heading'>Recent item IDs</h2>
+      <p class='muted'>Enter the admin password once, then delete an upload or thread directly from its row. Showing the 25 most recent uploads and threads.</p>
+      <label>Admin password for delete buttons <input id='admin-delete-password' type='password' autocomplete='current-password' required></label>
+      <h3>Uploads</h3>
+      <table aria-label='Recent upload IDs'><thead><tr><th>Preview</th><th>ID / filename</th><th>Size</th><th>Action</th></tr></thead><tbody>{upload_rows}</tbody></table>
+      <h3>Threads</h3>
+      <table aria-label='Recent thread IDs'><thead><tr><th>Preview</th><th>ID / title</th><th>Replies</th><th>Action</th></tr></thead><tbody>{thread_rows}</tbody></table>
+    </section>
+    <script>
+    document.querySelectorAll('.inline-delete-form').forEach(form=>{{
+      form.addEventListener('submit',event=>{{
+        const password=document.getElementById('admin-delete-password');
+        if(!password||!password.value){{event.preventDefault();alert('Enter the admin password first.');return;}}
+        form.querySelector('input[name="password"]').value=password.value;
+      }});
+    }});
+    </script>
+    """
+
+
 def admin_page_html(message: str = "") -> str:
     note = f"<p class='muted'>{html.escape(message)}</p>" if message else ""
     return f"""
     <h1>Admin tools</h1>{note}<p class='muted'>Single-password local administration. Change FASTBOX_ADMIN_PASSWORD before deployment.</p>
-    <form action='/admin/delete' method='post' class='thread-form'>
-      <label>Password <input name='password' type='password' required></label>
-      <label>Item type <select name='kind'><option value='upload'>Upload</option><option value='thread'>Thread</option></select></label>
-      <label>Item ID <input name='item_id' required></label>
-      <button type='submit'>Delete item</button>
-    </form>
+    {admin_item_id_lists_html()}
     <p><a href='/stats'>Storage statistics</a> - <a href='/config'>Configuration</a></p>
     """
-
 
 def error_page_html(status_code: int, detail: str) -> str:
     return f"<h1>{status_code}</h1><p>{html.escape(detail)}</p><p><a href='/'>Return home</a></p>"
@@ -739,7 +824,7 @@ def render_page(title: str, body: str) -> HTMLResponse:
         <title>{title} - FastBox</title><link rel="icon" href="/favicon.ico">
         <style>
         :root{{--accent:{accent};--accent-strong:{accent};--accent-soft:{accent_soft};--bg:#111;--surface:#171717;--surface-2:#101010;--text:#e8ffe8;--muted:#aaa;--border:#333;--mark:#e6ff57}}
-        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
+        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:var(--bg);color:var(--text)}} main{{max-width:960px;margin:0 auto;background:var(--surface);padding:1rem;border:1px solid var(--accent);box-shadow:0 0 18px var(--accent-soft);border-radius:12px}} a{{color:var(--accent)}}a:hover{{color:var(--accent-strong);text-decoration-thickness:2px}} nav{{display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-bottom:1rem}} nav a{{margin-right:0}}.dropzone{{border:2px dashed var(--accent);border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}}.dropzone.dragover,.dropzone.highlight{{background:var(--accent-soft);border-color:var(--accent-strong)}}.dropzone-status{{margin:.4rem 0 0}}table{{border-collapse:collapse;width:100%;margin-top:1rem}}th,td{{border-bottom:1px solid var(--border);padding:.6rem;text-align:left}}input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:var(--text);border:1px solid var(--accent);border-radius:6px}}input[type=color]{{min-height:2.75rem;padding:.2rem}}textarea{{width:100%;min-height:8rem}}button{{cursor:pointer}}button:focus,a:focus,input:focus,textarea:focus,select:focus,.dropzone:focus{{outline:3px solid var(--accent-strong);outline-offset:2px}}.visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}.muted{{color:var(--muted)}}.chat-box,.post{{border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:var(--surface-2);margin:.75rem 0}}.chat-box{{height:55vh;min-height:280px;overflow-y:auto}}.message{{margin-bottom:.7rem}}.message.system{{color:var(--muted);font-style:italic}}time{{color:var(--muted);font-size:.85rem}}.chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}}.thread-form{{display:grid;gap:.4rem}}.attachment,.media-preview{{max-width:100%;border:1px solid var(--border);border-radius:8px;margin-top:.5rem}}.media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}}.admin-preview{{width:84px;height:64px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#080808;display:flex;align-items:center;justify-content:center;font-size:.8rem}}.admin-preview-icon{{color:var(--accent)}}.inline-delete-form{{margin:0}}.danger-button{{border-color:#ff5c7a;color:#ffb3c0}}.danger-button:hover{{background:rgba(255,92,122,.12)}}.media-card{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;overflow-wrap:anywhere}}.filter-bar a{{margin-right:.75rem}}mark{{background:var(--mark);color:#111;padding:0 .15rem}}.search-result{{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:1rem;margin:.75rem 0}}@media(max-width:520px){{body{{margin:.5rem}}main{{padding:.75rem}}.dropzone{{padding:1.25rem}}table{{font-size:.9rem}}}}@media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
         </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/media">Media</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/stats">Stats</a><a href="/config">Config</a><a href="/admin">Admin</a><a href="/health">Health</a></nav>{body}</main></body></html>
     """.strip())
 
@@ -1230,17 +1315,12 @@ def create_app() -> FastAPI:
         return render_page("Admin", admin_page_html())
 
     @app.post("/admin/delete", response_class=HTMLResponse)
-    async def admin_delete(password: str = Form(""), kind: str = Form(""), item_id: str = Form("")) -> HTMLResponse:
+    async def admin_delete(password: str = Form(""), item_id: str = Form("")) -> HTMLResponse:
         require_admin(password)
-        if kind == "upload":
-            deleted = delete_upload(item_id)
-        elif kind == "thread":
-            deleted = delete_thread(item_id)
-        else:
-            raise HTTPException(status_code=400, detail="Unsupported admin delete type.")
-        if not deleted:
+        deleted_kind = admin_delete_item(item_id)
+        if deleted_kind is None:
             raise HTTPException(status_code=404, detail="Admin item not found.")
-        return render_page("Admin", admin_page_html(f"Deleted {kind} {item_id}."))
+        return render_page("Admin", admin_page_html(f"Deleted {deleted_kind} {item_id}."))
 
     @app.get("/health")
     def health() -> dict[str, str]:
