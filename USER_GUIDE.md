@@ -154,4 +154,4 @@ Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepte
 
 ## Admin item IDs
 
-The Admin page shows the 25 most recent uploads, threads, chat messages, and message board attachments with previews, IDs, and row-level **Delete item** buttons. Enter the admin password once at the top of the Recent item IDs section; FastBox detects whether the selected ID belongs to an upload, thread, chat message, or board attachment, so no separate item type is required. Deleting a board attachment removes the stored image and clears it from its thread or reply without deleting the text post.
+The Admin page shows the 25 most recent uploads, threads, chat messages, and message board attachments with previews, IDs, and selection checkboxes. Select one or more rows, enter the admin password once at the top of the Recent item IDs section, then click **Delete selected items**. FastBox detects whether each selected ID belongs to an upload, thread, chat message, or board attachment, so no separate item type is required. Deleting a board attachment removes the stored image and clears it from its thread or reply without deleting the text post.

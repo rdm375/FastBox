@@ -519,6 +519,10 @@ export FASTBOX_ACCENT_COLOR="#50dcff"
 
 Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.
 
+### Admin item IDs
+
+The `/admin` page includes compact preview tables for recent uploads, threads, chat messages, and board attachments. Select one or more rows with the checkboxes, enter the admin password once, then click **Delete selected items** to batch-delete the selected content. Board attachment rows use the stored attachment filename as the item ID and can be deleted independently of their parent post.
+
 
 ## License
 
