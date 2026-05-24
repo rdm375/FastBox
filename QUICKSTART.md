@@ -39,7 +39,7 @@ Open `http://127.0.0.1:8000`.
 - `/files` uploaded file list
 - `/media` media browser and filters
 - `/chat` real-time anonymous chat
-- `/board` threaded message board
+- `/board` threaded message board with drag-and-drop optional image attachments
 - `/search?q=term` unified search
 - `/stats` storage statistics
 - `/config` safe configuration display

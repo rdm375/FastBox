@@ -8,6 +8,8 @@ def test_board_listing(client):
     assert response.status_code == 200
     assert "Message board" in response.text
     assert "Create thread" in response.text
+    assert "attachment-zone" in response.text
+    assert "drop-input attachment-input" in response.text
 
 
 def test_thread_creation_endpoint(client):
@@ -38,7 +40,7 @@ def test_invalid_post_handling(client):
 def test_xss_prevention(client):
     response = client.post("/thread", data={"title": "XSS", "nickname": "<b>Ada</b>", "body": "<script>alert(1)</script><img src=x onerror=alert(1)>"}, follow_redirects=False)
     page = client.get(response.headers["location"])
-    assert "<script" not in page.text
+    assert "alert(1)" not in page.text
     assert "onerror" not in page.text
     assert "&lt;img" in page.text
     assert "&lt;b&gt;Ada&lt;/b&gt;" in page.text

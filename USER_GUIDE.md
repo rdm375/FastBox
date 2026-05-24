@@ -42,7 +42,7 @@ Open `/board` to create anonymous threads and replies. Posts support a small saf
 - `` `code` ``
 - `#`, `##`, `###` headings
 
-Optional image attachments are supported for common web image formats. HTML is escaped and sanitizer hooks remove common XSS vectors.
+Optional image attachments are supported for common web image formats. Thread and reply forms use a drag-and-drop attachment area that matches the homepage upload UI; drag an image onto the area, or double-click / double-tap it to open the file picker before submitting. HTML is escaped and sanitizer hooks remove common XSS vectors.
 
 ## Search
 

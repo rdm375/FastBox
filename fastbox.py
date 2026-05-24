@@ -672,7 +672,7 @@ def render_page(title: str, body: str) -> HTMLResponse:
         <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{title} - FastBox</title><link rel="icon" href="/favicon.ico">
         <style>
-        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:#111;color:#e8ffe8}} main{{max-width:960px;margin:0 auto;background:#171717;padding:1rem;border:1px solid #32cd32;box-shadow:0 0 18px #073;border-radius:12px}} a{{color:#7cff7c}} nav a{{margin-right:1rem}} .dropzone{{border:2px dashed #32cd32;border-radius:12px;padding:2rem;text-align:center}} .dropzone.dragover{{background:#222}} table{{border-collapse:collapse;width:100%;margin-top:1rem}} th,td{{border-bottom:1px solid #333;padding:.6rem;text-align:left}} input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:#e8ffe8;border:1px solid #32cd32;border-radius:6px}} textarea{{width:100%;min-height:8rem}} button{{cursor:pointer}} .visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}} .muted{{color:#aaa}} .chat-box,.post{{border:1px solid #333;border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:#101010;margin:.75rem 0}} .chat-box{{height:55vh;min-height:280px;overflow-y:auto}} .message{{margin-bottom:.7rem}} .message.system{{color:#aaa;font-style:italic}} time{{color:#aaa;font-size:.85rem}} .chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}} .thread-form{{display:grid;gap:.4rem}} .attachment,.media-preview{{max-width:100%;border:1px solid #333;border-radius:8px;margin-top:.5rem}} .media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}} .media-card{{border:1px solid #333;border-radius:10px;background:#101010;padding:1rem;overflow-wrap:anywhere}} .filter-bar a{{margin-right:.75rem}} mark{{background:#e6ff57;color:#111;padding:0 .15rem}} .search-result{{border:1px solid #333;border-radius:10px;background:#101010;padding:1rem;margin:.75rem 0}} @media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
+        body{{font-family:system-ui,sans-serif;margin:1rem;line-height:1.5;background:#111;color:#e8ffe8}} main{{max-width:960px;margin:0 auto;background:#171717;padding:1rem;border:1px solid #32cd32;box-shadow:0 0 18px #073;border-radius:12px}} a{{color:#7cff7c}} nav a{{margin-right:1rem}} .dropzone{{border:2px dashed #32cd32;border-radius:12px;padding:2rem;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}} .dropzone.dragover,.dropzone.highlight{{background:#222;border-color:#7cff7c}} .dropzone-status{{margin:.4rem 0 0}} table{{border-collapse:collapse;width:100%;margin-top:1rem}} th,td{{border-bottom:1px solid #333;padding:.6rem;text-align:left}} input,textarea,button,select{{font:inherit;padding:.55rem;margin:.25rem 0;background:#080808;color:#e8ffe8;border:1px solid #32cd32;border-radius:6px}} textarea{{width:100%;min-height:8rem}} button{{cursor:pointer}} .visually-hidden{{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}} .muted{{color:#aaa}} .chat-box,.post{{border:1px solid #333;border-radius:10px;overflow-wrap:anywhere;padding:1rem;background:#101010;margin:.75rem 0}} .chat-box{{height:55vh;min-height:280px;overflow-y:auto}} .message{{margin-bottom:.7rem}} .message.system{{color:#aaa;font-style:italic}} time{{color:#aaa;font-size:.85rem}} .chat-controls{{display:grid;grid-template-columns:1fr;gap:.5rem;margin-top:.75rem}} .thread-form{{display:grid;gap:.4rem}} .attachment,.media-preview{{max-width:100%;border:1px solid #333;border-radius:8px;margin-top:.5rem}} .media-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}} .media-card{{border:1px solid #333;border-radius:10px;background:#101010;padding:1rem;overflow-wrap:anywhere}} .filter-bar a{{margin-right:.75rem}} mark{{background:#e6ff57;color:#111;padding:0 .15rem}} .search-result{{border:1px solid #333;border-radius:10px;background:#101010;padding:1rem;margin:.75rem 0}} @media(min-width:680px){{.chat-controls{{grid-template-columns:11rem 1fr auto}}}}
         </style></head><body><main><nav><a href="/">Home</a><a href="/files">Files</a><a href="/media">Media</a><a href="/chat">Chat</a><a href="/board">Board</a><a href="/search">Search</a><a href="/stats">Stats</a><a href="/config">Config</a><a href="/admin">Admin</a><a href="/health">Health</a></nav>{body}</main></body></html>
     """.strip())
 
@@ -686,8 +686,46 @@ def upload_form_html() -> str:
     asynchronously so the user remains on the home page.
     """
     return """
-    <section class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload a file by dropping it here or double-clicking to choose a file"><h2>Upload a file</h2><p class="muted">Drag and drop a file here, or double-click / double-tap this area to choose a file. Upload starts automatically after selection and keeps you on this page.</p><form id="upload-form" action="/upload" method="post" enctype="multipart/form-data"><input id="file-input" class="visually-hidden" name="file" type="file" required aria-label="Choose file to upload"></form><p id="upload-status" class="muted" aria-live="polite"></p></section>
-    <script>const dropzone=document.getElementById('dropzone');const input=document.getElementById('file-input');const statusEl=document.getElementById('upload-status');async function refreshRecentUploads(){const response=await fetch('/files?partial=1');if(!response.ok){throw new Error('Failed to refresh uploads')}const html=await response.text();const recent=document.getElementById('recent-uploads');if(recent){recent.innerHTML=html}}async function uploadSelectedFile(file){const body=new FormData();body.append('file',file);statusEl.textContent='Uploading...';try{const response=await fetch('/upload',{method:'POST',body});const result=await response.json();if(!response.ok){throw new Error(result.detail||'Upload failed')}statusEl.textContent='Uploaded: '+result.original_filename;await refreshRecentUploads();input.value=''}catch(error){statusEl.textContent=error.message||'Upload failed'}}function submitIfFileSelected(){if(input.files&&input.files.length){uploadSelectedFile(input.files[0])}}function openFilePicker(){input.value='';input.click()}['dragenter','dragover'].forEach(n=>dropzone.addEventListener(n,e=>{e.preventDefault();dropzone.classList.add('dragover')}));['dragleave','drop'].forEach(n=>dropzone.addEventListener(n,e=>{e.preventDefault();dropzone.classList.remove('dragover')}));dropzone.addEventListener('drop',e=>{if(e.dataTransfer.files.length){input.files=e.dataTransfer.files;submitIfFileSelected()}});dropzone.addEventListener('dblclick',e=>{e.preventDefault();openFilePicker()});dropzone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openFilePicker()}});input.addEventListener('change',submitIfFileSelected);</script>
+    <section class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload a file by dropping it here or double-clicking to choose a file"><h2>Upload a file</h2><p class="muted">Drag and drop a file here, or double-click / double-tap this area to choose a file. Upload starts automatically after selection and keeps you on this page.</p><form id="upload-form" action="/upload" method="post" enctype="multipart/form-data"><input id="file-input" class="visually-hidden" name="file" type="file" required aria-label="Choose file to upload"></form><p id="upload-status" class="muted dropzone-status" aria-live="polite"></p></section>
+    <script>
+    const dropzone=document.getElementById('dropzone');
+    const input=document.getElementById('file-input');
+    const statusEl=document.getElementById('upload-status');
+    async function refreshRecentUploads(){
+        const response=await fetch('/files?partial=1');
+        if(!response.ok){throw new Error('Failed to refresh uploads')}
+        const html=await response.text();
+        const recent=document.getElementById('recent-uploads');
+        if(recent){recent.innerHTML=html}
+    }
+    async function uploadSelectedFile(file){
+        if(!file){statusEl.textContent='No file was dropped.';return}
+        const body=new FormData();
+        body.append('file',file);
+        statusEl.textContent='Uploading...';
+        try{
+            const response=await fetch('/upload',{method:'POST',body});
+            const result=await response.json();
+            if(!response.ok){throw new Error(result.detail||'Upload failed')}
+            statusEl.textContent='Uploaded: '+result.original_filename;
+            await refreshRecentUploads();
+            input.value='';
+        }catch(error){statusEl.textContent=error.message||'Upload failed'}
+    }
+    function submitIfFileSelected(){if(input.files&&input.files.length){uploadSelectedFile(input.files[0])}}
+    function openFilePicker(){input.value='';input.click()}
+    function preventDefaults(e){e.preventDefault();e.stopPropagation()}
+    function highlight(){dropzone.classList.add('dragover')}
+    function unhighlight(){dropzone.classList.remove('dragover')}
+    function handleDrop(e){const files=e.dataTransfer&&e.dataTransfer.files;e.preventDefault();e.stopPropagation();unhighlight();if(files&&files.length){uploadSelectedFile(files[0])}else{statusEl.textContent='No file was dropped.'}}
+    ['dragenter','dragover','dragleave','drop'].forEach(name=>dropzone.addEventListener(name,preventDefaults,false));
+    ['dragenter','dragover'].forEach(name=>dropzone.addEventListener(name,highlight,false));
+    ['dragleave','drop'].forEach(name=>dropzone.addEventListener(name,unhighlight,false));
+    dropzone.addEventListener('drop',handleDrop,false);
+    dropzone.addEventListener('dblclick',e=>{e.preventDefault();openFilePicker()});
+    dropzone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openFilePicker()}});
+    input.addEventListener('change',submitIfFileSelected);
+    </SCRIPT>
     """
 
 
@@ -842,9 +880,63 @@ def attachment_html(item: dict[str, Any]) -> str:
     return f'<p><img class="attachment" src="{src}" alt="{alt}"></p>'
 
 
+def board_dropzone_script() -> str:
+    """Return the board attachment drop-zone script.
+
+    This follows the vanilla drag-and-drop pattern documented by Smashing
+    Magazine: prevent defaults on drag events, highlight the drop area, read
+    dropped files directly from ``event.dataTransfer.files``, and send them in
+    ``FormData``. The file input remains as the accessible fallback for picker
+    selection.
+    """
+    return """
+    <SCRIPT>
+    document.querySelectorAll('.board-upload-form').forEach(form=>{
+        const dropzone=form.querySelector('.board-dropzone');
+        const input=form.querySelector('.board-file-input');
+        const status=form.querySelector('.dropzone-status');
+        let droppedFile=null;
+        function preventDefaults(e){e.preventDefault();e.stopPropagation()}
+        function highlight(){dropzone.classList.add('dragover')}
+        function unhighlight(){dropzone.classList.remove('dragover')}
+        function chooseFile(file){
+            droppedFile=file||null;
+            status.textContent=droppedFile?'Selected: '+droppedFile.name:'No image selected.';
+            if(droppedFile){input.value=''}
+        }
+        function openFilePicker(){droppedFile=null;input.value='';input.click()}
+        function handleDrop(e){
+            const files=e.dataTransfer&&e.dataTransfer.files;
+            e.preventDefault();e.stopPropagation();unhighlight();
+            if(files&&files.length){chooseFile(files[0])}else{status.textContent='No image was dropped.'}
+        }
+        ['dragenter','dragover','dragleave','drop'].forEach(name=>dropzone.addEventListener(name,preventDefaults,false));
+        ['dragenter','dragover'].forEach(name=>dropzone.addEventListener(name,highlight,false));
+        ['dragleave','drop'].forEach(name=>dropzone.addEventListener(name,unhighlight,false));
+        dropzone.addEventListener('drop',handleDrop,false);
+        dropzone.addEventListener('dblclick',e=>{e.preventDefault();openFilePicker()});
+        dropzone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openFilePicker()}});
+        input.addEventListener('change',()=>{if(input.files&&input.files.length){droppedFile=null;status.textContent='Selected: '+input.files[0].name}else{status.textContent='No image selected.'}});
+        form.addEventListener('submit',async e=>{
+            if(!droppedFile){return}
+            e.preventDefault();
+            const body=new FormData(form);
+            body.set('attachment',droppedFile,droppedFile.name);
+            status.textContent='Uploading attachment...';
+            try{
+                const response=await fetch(form.action,{method:'POST',body,redirect:'follow'});
+                if(!response.ok){status.textContent='Attachment upload failed.';return}
+                window.location.href=response.url;
+            }catch(error){status.textContent='Attachment upload failed.'}
+        });
+    });
+    </SCRIPT>
+    """
+
+
 def thread_form_html() -> str:
     return f"""
-    <h2>Create thread</h2><form class="thread-form" action="/thread" method="post" enctype="multipart/form-data"><input name="nickname" maxlength="{MAX_NICKNAME_CHARS}" placeholder="Nickname" value="Anon" required><input name="title" maxlength="{MAX_THREAD_TITLE_CHARS}" placeholder="Thread title" required><textarea name="body" maxlength="{MAX_POST_BODY_CHARS}" placeholder="Markdown supported: **bold**, *italic*, `code`" required></textarea><label>Optional image attachment <input type="file" name="attachment" accept="image/png,image/jpeg,image/gif,image/webp"></label><button type="submit">Post thread</button></form>
+    <h2>Create thread</h2><form class="thread-form board-upload-form" action="/thread" method="post" enctype="multipart/form-data"><input name="nickname" maxlength="{MAX_NICKNAME_CHARS}" placeholder="Nickname" value="Anon" required><input name="title" maxlength="{MAX_THREAD_TITLE_CHARS}" placeholder="Thread title" required><textarea name="body" maxlength="{MAX_POST_BODY_CHARS}" placeholder="Markdown supported: **bold**, *italic*, `code`" required></textarea><section class="dropzone board-dropzone" role="button" tabindex="0" aria-label="Attach an image by dropping it here or double-clicking to choose an image"><p><strong>Optional image attachment</strong></p><p class="muted">Drag and drop an image here, or double-click / double-tap to choose one.</p><input class="visually-hidden board-file-input" type="file" name="attachment" accept="image/png,image/jpeg,image/gif,image/webp"><p class="muted dropzone-status" aria-live="polite">No image selected.</p></section><button type="submit">Post thread</button></form>{board_dropzone_script()}
     """
 
 
@@ -859,7 +951,7 @@ def thread_page_html(thread: dict[str, Any], replies: list[dict[str, Any]]) -> s
     reply_html = "".join(f'<article class="post"><p><strong>{reply["nickname"]}</strong> <time>{reply["created_at"]}</time></p>{reply["body_html"]}{attachment_html(reply)}</article>' for reply in replies) or '<p class="muted">No replies yet.</p>'
     return f"""
     <h1>{thread['title']}</h1><article class="post"><p><strong>{thread['nickname']}</strong> <time>{thread['created_at']}</time></p>{thread['body_html']}{attachment_html(thread)}</article><h2>Replies</h2>{reply_html}
-    <h2>Reply</h2><form class="thread-form" action="/reply" method="post" enctype="multipart/form-data"><input type="hidden" name="thread_id" value="{thread['id']}"><input name="nickname" maxlength="{MAX_NICKNAME_CHARS}" placeholder="Nickname" value="Anon" required><textarea name="body" maxlength="{MAX_POST_BODY_CHARS}" placeholder="Write a reply" required></textarea><label>Optional image attachment <input type="file" name="attachment" accept="image/png,image/jpeg,image/gif,image/webp"></label><button type="submit">Reply</button></form>
+    <h2>Reply</h2><form class="thread-form board-upload-form" action="/reply" method="post" enctype="multipart/form-data"><input type="hidden" name="thread_id" value="{thread['id']}"><input name="nickname" maxlength="{MAX_NICKNAME_CHARS}" placeholder="Nickname" value="Anon" required><textarea name="body" maxlength="{MAX_POST_BODY_CHARS}" placeholder="Write a reply" required></textarea><section class="dropzone board-dropzone" role="button" tabindex="0" aria-label="Attach an image by dropping it here or double-clicking to choose an image"><p><strong>Optional image attachment</strong></p><p class="muted">Drag and drop an image here, or double-click / double-tap to choose one.</p><input class="visually-hidden board-file-input" type="file" name="attachment" accept="image/png,image/jpeg,image/gif,image/webp"><p class="muted dropzone-status" aria-live="polite">No image selected.</p></section><button type="submit">Reply</button></form>{board_dropzone_script()}
     """
 
 
