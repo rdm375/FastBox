@@ -11,6 +11,8 @@ No cloud dependency.
 No frontend build step.  
 No complicated deployment.
 
+![FastBox Homepage](static/screenshots/homepage.png)
+
 ---
 
 ## Badges
@@ -19,7 +21,7 @@ No complicated deployment.
 ![FastAPI](https://img.shields.io/badge/FastAPI-powered-009688)
 ![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57)
 ![Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![License](https://img.shields.io/badge/license-Apache%202.0-lightgrey)
 
 ---
 
@@ -158,6 +160,72 @@ http://192.168.x.x:8000
 
 ---
 
+## Screenshots
+
+<table>
+<tr>
+<td width="50%">
+
+### Gallery
+<img src="static/screenshots/files-gallery.png">
+
+</td>
+<td width="50%">
+
+### Message Board
+<img src="static/screenshots/board.png">
+
+</td>
+</tr>
+
+<tr>
+<td width="50%">
+
+### Chat
+<img src="static/screenshots/chat.png">
+
+</td>
+<td width="50%">
+
+### Search
+<img src="static/screenshots/search.png">
+
+</td>
+</tr>
+
+<tr>
+<td width="50%">
+
+### Moderation
+<img src="static/screenshots/moderation.png">
+
+</td>
+<td width="50%">
+
+### Configuration
+<img src="static/screenshots/config.png">
+
+</td>
+</tr>
+
+<tr>
+<td width="50%">
+
+### Stats
+<img src="static/screenshots/stats.png">
+
+</td>
+<td width="50%">
+
+### Homepage
+<img src="static/screenshots/homepage.png">
+
+</td>
+</tr>
+</table>
+
+---
+
 ## Configuration
 
 FastBox uses environment variables for its small configuration surface.
@@ -224,8 +292,8 @@ fastbox/
 ├── USER_GUIDE.md
 ├── COVERAGE_REPORT.txt
 ├── static/
-│   └── favicon.ico
-├── templates/
+│   ├── favicon.ico
+│   └── screenshots/
 ├── storage/
 │   ├── uploads/
 │   └── attachments/
@@ -275,13 +343,7 @@ Visit:
 /files
 ```
 
-Use the view toggle to switch between **List** and **Gallery**. In Gallery view, filter by:
-
-- images
-- video
-- audio
-- PDFs
-- other files
+Use the view toggle to switch between **List** and **Gallery**.
 
 ### Search
 
@@ -291,31 +353,7 @@ Visit:
 /search?q=meeting
 ```
 
-Or search by type:
-
-```text
-/search?q=notes&type=threads
-```
-
 ---
-
-## Performance notes
-
-FastBox is designed for small local deployments.
-
-Expected good-fit environments:
-
-- classrooms
-- workshops
-- small events
-- local communities
-- homelabs
-- temporary networks
-
-FastBox avoids transcoding, background queues, object storage, and external databases. That keeps it lightweight but means large public deployments should add a reverse proxy, monitoring, backups, stronger auth, and rate limiting.
-
----
-
 
 ## Security model
 
@@ -341,21 +379,6 @@ FastBox does **not** provide:
 - built-in HTTPS
 - advanced moderation workflows
 
-For public deployments, use a reverse proxy, HTTPS, stronger authentication, proxy-level upload limits, backups, logging, and monitoring.
-
----
-
-## Backup
-
-Stop the app, then copy:
-
-```bash
-cp fastbox.db fastbox.db.backup
-cp -r storage storage.backup
-```
-
-For live deployments, prefer filesystem snapshots or stop the process briefly before copying.
-
 ---
 
 ## Testing
@@ -378,51 +401,6 @@ Generate HTML coverage:
 python -m pytest --cov=fastbox --cov-report=html
 ```
 
-Enable optional browser-backed E2E tests:
-
-```bash
-python -m playwright install chromium
-python -m pytest
-```
-
----
-
-## Load testing recommendations
-
-Before larger events, test:
-
-- many small uploads
-- uploads near the configured size limit
-- 10-50 simultaneous chat clients
-- hundreds of board threads and replies
-- repeated search queries after indexing many records
-- disk growth over time
-
-Suggested tools:
-
-- `hey`
-- `wrk`
-- `ab`
-- Playwright
-- small `httpx` scripts
-
----
-
-## Security testing recommendations
-
-Test:
-
-- path traversal filenames
-- empty uploads
-- oversized uploads
-- duplicate filenames
-- XSS payloads in chat and posts
-- malformed WebSocket payloads
-- bad moderation passwords
-- missing files with valid metadata
-- unsupported attachment MIME types
-- punctuation-heavy search queries
-
 ---
 
 ## FAQ
@@ -443,10 +421,6 @@ Yes. Moderation delete tools are protected by a single password.
 
 No. Media rendering is browser-native.
 
-### Is FastBox production-ready?
-
-FastBox is stable for trusted LAN use. Public internet deployment requires additional hardening.
-
 ---
 
 ## Roadmap
@@ -457,91 +431,12 @@ Possible future improvements:
 - richer moderation tools
 - RSS feeds
 - import/export tools
-- automatic search index rebuild
 - optional authentication mode
 - Docker image
-- systemd unit example
 - QR-code LAN join page
-- theme customization
 - plugin hooks
 
 ---
-
-## Contributing
-
-FastBox is designed to be easy to understand.
-
-Good first contributions:
-
-- improve accessibility
-- add tests for edge cases
-- improve documentation
-- add deployment examples
-- add optional themes
-- improve moderation workflows
-
-Before opening a PR:
-
-```bash
-python -m pytest
-python -m pytest --cov=fastbox --cov-report=term-missing
-```
-
----
-
-## Community
-
-Use GitHub Issues for:
-
-- bug reports
-- feature requests
-- deployment notes
-- screenshots of FastBox running in the wild
-
-If you use FastBox at a workshop, classroom, event, or homelab, share your setup.
-
----
-
-
-## Drag-and-drop upload behavior
-
-FastBox uses the standard vanilla JavaScript drag-and-drop pattern: prevent default drag events on the drop area, highlight the target while dragging, read dropped files from `event.dataTransfer.files`, and upload with `FormData`. The same visual pattern is used on the home upload area, board thread attachments, and reply attachments. Double-click / double-tap file picker behavior remains available for mobile and accessibility.
-
-
-## Accent color theming
-
-FastBox supports lightweight configuration without a full settings subsystem. After signing in through `/admin`, open `/config` to change the maximum general upload size, maximum board attachment size, and accent color. The selected six-digit hex color is stored in SQLite and applied through CSS custom properties across links, borders, focus rings, drop zones, and controls.
-
-You can also set the first-run default with:
-
-```bash
-export FASTBOX_ACCENT_COLOR="#50dcff"
-```
-
-Only six-digit hex colors such as `#32cd32`, `#50dcff`, or `#ff7850` are accepted.
-
-### Moderation item IDs
-
-The `/moderation` page includes compact preview tables for recent uploads, threads, chat messages, and board attachments. Select one or more rows with the checkboxes, enter the moderation password once, then click **Delete selected items** to batch-delete the selected content. Board attachment rows use the stored attachment filename as the item ID and can be deleted independently of their parent post.
-
-## Admin
-
-FastBox includes a lightweight admin portal at `/admin`. It is intentionally not linked from the public navigation.
-
-Sign in with the configured admin password to access the operational pages from one place:
-
-- **Stats** — storage and database usage
-- **Config** — upload limits, board attachment limits, and accent-color settings
-- **Moderation** — batch delete uploads, board threads, chat messages, and board attachments
-- **Health** — JSON service health check
-
-The default password is `fastbox`. Change it before sharing FastBox on a LAN:
-
-```bash
-export FASTBOX_ADMIN_PASSWORD='use-a-long-random-password'
-python fastbox.py
-```
-
 
 ## License
 
